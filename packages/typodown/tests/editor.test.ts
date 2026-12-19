@@ -179,6 +179,46 @@ describe("directive containers", () => {
 });
 
 // Regressions of the Muya 0.2.0 inline lexer, see src/muya-fixes.ts.
+describe("alert kind completion", () => {
+  interface Picker {
+    status: boolean;
+    renderArray: { name: string }[];
+    selectItem(item: { name: string }): void;
+  }
+  /** The picker, after reporting an edit of the first block matching `selector`. */
+  function typeIn(ed: Typodown, selector: string): Picker {
+    const content = ed.wrapper.querySelector(selector) as unknown as { __MUYA_BLOCK__: object };
+    ed.muya.eventCenter.emit("content-change", { block: content.__MUYA_BLOCK__ });
+    return (ed.muya as unknown as { _uiPlugins: Record<string, Picker> })._uiPlugins.alertPicker!;
+  }
+
+  test("offers the kinds matching what is typed at the start of a blockquote", () => {
+    const kinds = (md: string, selector: string): string[] => {
+      const picker = typeIn(mount(md), selector);
+      const names = picker.status ? picker.renderArray.map((kind) => kind.name) : [];
+      editor?.destroy();
+      return names;
+    };
+    const all = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"];
+    expect(kinds("> [!", "blockquote .mu-content")).toEqual(all);
+    expect(kinds("> [!]", "blockquote .mu-content")).toEqual(all);
+    expect(kinds("> [!c", "blockquote .mu-content")).toEqual(["CAUTION"]);
+    // Not an alert opening: already complete, not the first line, not a quote.
+    expect(kinds("> [!TIP]", "blockquote .mu-content")).toEqual([]);
+    expect(kinds("> one\n>\n> [!", "blockquote p:last-child .mu-content")).toEqual([]);
+    expect(kinds("[!", "p .mu-content")).toEqual([]);
+  });
+
+  test("writes the chosen kind", async () => {
+    const ed = mount("> [!]");
+    const picker = typeIn(ed, "blockquote .mu-content");
+    picker.selectItem(picker.renderArray[1]!);
+    // Muya batches the edits made to its document state.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(ed.muya.getMarkdown().trimEnd()).toBe("> [!TIP]\n>");
+  });
+});
+
 describe("code blocks", () => {
   test("the copy button is tagged after a click", () => {
     const ed = mount("```js\nconst x = 1;\n```\n");

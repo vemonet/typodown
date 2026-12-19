@@ -26,6 +26,7 @@ import { createOutline, type OutlineHandle, type OutlineHeading } from "./outlin
 import { createPrefs } from "./prefs.ts";
 import { createSearch, type SearchHandle } from "./search.ts";
 import { patchTableTools, pinTableTools, type TableToolsHandle } from "./table-tools.ts";
+import { AlertPicker } from "./alert-picker.ts";
 import { fixLinkRules, recolorInlineSvg, renderInlineSvg } from "./muya-fixes.ts";
 import {
   createToolbar,
@@ -96,14 +97,16 @@ function registerPlugins(): void {
   Muya.use(TableRowColumMenu);
   Muya.use(CodeBlockLanguageSelector);
   Muya.use(EmojiSelector);
+  Muya.use(AlertPicker);
   Muya.use(ImageEditTool);
   Muya.use(ImageToolBar);
   Muya.use(ImageResizeBar);
   Muya.use(PreviewToolBar);
 }
 
-// Muya's theme variables. Its floating tools live in <body>, outside the
-// `.typodown` wrapper, so the resolved values are copied onto each of them.
+// Muya's theme variables, and the alert colours for the alert kind picker.
+// The floating tools live in <body>, outside the `.typodown` wrapper, so the
+// resolved values are copied onto each of them.
 const MUYA_VARS = [
   "--theme-color",
   "--highlight-color",
@@ -129,6 +132,11 @@ const MUYA_VARS = [
   "--float-hover-color",
   "--float-border-color",
   "--float-shadow",
+  "--td-note",
+  "--td-tip",
+  "--td-important",
+  "--td-warning",
+  "--td-caution",
 ];
 
 const IS_MAC = /Mac|iPhone|iPad/i.test(

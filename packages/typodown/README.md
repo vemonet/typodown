@@ -13,7 +13,7 @@ On top of Muya it adds some improvements and applies a GitHub-like style:
 
 - GitHub-like rendering, with light, dark and a few other themes, or your own.
 - Controls only where they are needed: the row and column tools of the table cell holding the caret.
-- GFM alerts and `:::tip` directive containers drawn as callouts.
+- GFM alerts and `:::tip` directive containers drawn as callouts, with a completion list of the alert kinds when typing `> [!`.
 - An optional floating toolbar, a document outline, find and replace, and a raw markdown mode.
 - Export to HTML.
 

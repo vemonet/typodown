@@ -133,7 +133,8 @@ The library is a wrapper around Muya. It:
 - adds its own chrome: toolbar, outline, find and replace, raw markdown mode;
 - adds a few behaviours on top: GFM alerts and `:::` directive containers drawn
   as callouts, the table tools shown for the cell holding the caret, select all
-  scoped to the code block first, floating tools kept inside the editor, inline SVG drawn as an image.
+  scoped to the code block first, floating tools kept inside the editor, inline SVG drawn as an image, a
+  completion list of the alert kinds.
 
 ```mermaid
 flowchart TD
@@ -167,15 +168,16 @@ Things that are easy to trip over:
 
 ### The rest of the library
 
-| File                                                     | Role                                                                                                                           |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [`editor.ts`](packages/typodown/src/editor.ts)           | The `Typodown` class: mounts Muya, wires the shortcuts, themes, raw mode and the chrome. This is the public API surface.       |
-| [`muya-fixes.ts`](packages/typodown/src/muya-fixes.ts)   | Runtime patches of the pinned Muya release: link parsing fix, inline SVG rendering.                                            |
-| [`table-tools.ts`](packages/typodown/src/table-tools.ts) | Keeps Muya's table column toolbar and row handle on the cell holding the caret.                                                |
-| [`export.ts`](packages/typodown/src/export.ts)           | Markdown to standalone HTML (used by the app's export-to-HTML/PDF), through Muya's static renderer (sanitized with DOMPurify). |
-| [`theme.css`](packages/typodown/src/theme.css)           | Every colour is a `--td-*` variable scoped to `.typodown[data-td-theme="..."]`, mapped onto Muya's own variables.              |
-| `toolbar.ts`, `outline.ts`, `search.ts`                  | The floating UI (formatting toolbar, heading outline, find/replace). Plain DOM, no framework, themed by the same variables.    |
-| `prefs.ts`                                               | localStorage-backed UI preferences.                                                                                            |
+| File                                                       | Role                                                                                                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [`editor.ts`](packages/typodown/src/editor.ts)             | The `Typodown` class: mounts Muya, wires the shortcuts, themes, raw mode and the chrome. This is the public API surface.       |
+| [`muya-fixes.ts`](packages/typodown/src/muya-fixes.ts)     | Runtime patches of the pinned Muya release: link parsing fix, inline SVG rendering.                                            |
+| [`alert-picker.ts`](packages/typodown/src/alert-picker.ts) | Completion list of the GFM alert kinds, a Muya UI plugin.                                                                      |
+| [`table-tools.ts`](packages/typodown/src/table-tools.ts)   | Keeps Muya's table column toolbar and row handle on the cell holding the caret.                                                |
+| [`export.ts`](packages/typodown/src/export.ts)             | Markdown to standalone HTML (used by the app's export-to-HTML/PDF), through Muya's static renderer (sanitized with DOMPurify). |
+| [`theme.css`](packages/typodown/src/theme.css)             | Every colour is a `--td-*` variable scoped to `.typodown[data-td-theme="..."]`, mapped onto Muya's own variables.              |
+| `toolbar.ts`, `outline.ts`, `search.ts`                    | The floating UI (formatting toolbar, heading outline, find/replace). Plain DOM, no framework, themed by the same variables.    |
+| `prefs.ts`                                                 | localStorage-backed UI preferences.                                                                                            |
 
 Raw mode (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>/</kbd>) hides Muya and shows the
 markdown in a plain textarea; leaving it loads the text back into Muya.

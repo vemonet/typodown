@@ -685,6 +685,38 @@
   font-family: var(--td-font);
   color: var(--editor-color);
 }
+/* Alert kind completion (alert-picker.ts): each kind in its callout colour,
+ * behind a bar like the one of the callout. */
+.typodown-float .item[data-td-alert] {
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--td-alert);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.typodown-float .item[data-td-alert]::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  background: var(--td-alert);
+  border-radius: 2px;
+}
+.typodown-float [data-td-alert="note"] {
+  --td-alert: var(--td-note);
+}
+.typodown-float [data-td-alert="tip"] {
+  --td-alert: var(--td-tip);
+}
+.typodown-float [data-td-alert="important"] {
+  --td-alert: var(--td-important);
+}
+.typodown-float [data-td-alert="warning"] {
+  --td-alert: var(--td-warning);
+}
+.typodown-float [data-td-alert="caution"] {
+  --td-alert: var(--td-caution);
+}
 
 /* ---- floating formatting toolbar ---------------------------------------- */
 
