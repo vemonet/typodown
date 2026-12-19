@@ -881,6 +881,14 @@ export function insertParagraph(view: EditorView): boolean {
       from -= before[0].length;
       const after = /^\n*/.exec(state.sliceDoc(to, Math.min(state.doc.length, to + 8)))!;
       to += after[0].length;
+      // At the very top of the document there's nothing above to separate
+      // from: open the new paragraph on line 1 with one blank line below it.
+      if (from === 0) {
+        return {
+          changes: { from, to, insert: "\n\n" },
+          range: EditorSelection.cursor(0),
+        };
+      }
       return {
         changes: { from, to, insert: "\n\n\n\n" },
         range: EditorSelection.cursor(from + 2),

@@ -66,6 +66,14 @@ test("Enter outside front matter still splits paragraphs", () => {
   expect(runInsertParagraph(doc, caret)).toBe("---\ntitle: hi\n---\n\nfoo\n\nbar");
 });
 
+test("Enter at the very top of the document inserts one paragraph above", () => {
+  const view = mockView("# Title\n\nbody", 0);
+  insertParagraph(view);
+  // New empty line on top, one blank separator, caret on the new top line.
+  expect(view.state.doc.toString()).toBe("\n\n# Title\n\nbody");
+  expect(view.state.selection.main.head).toBe(0);
+});
+
 // ---- emphasis toggle-off ---------------------------------------------------
 
 test("Cmd+B (wrap **) inside bold removes the bold markers", () => {
