@@ -1,6 +1,7 @@
 /**
  * @vemonet/typodown
- * A Typora-inspired WYSIWYG markdown editor for the web.
+ * A WYSIWYG markdown editor for the web with a GitHub-like style, built on
+ * Muya, the MarkText editor engine.
  *
  * @example
  * ```typescript
@@ -20,11 +21,4 @@ export { Typodown, createTypodown } from "./editor.ts";
 export type { BuiltInTheme, Theme, TypodownOptions } from "./editor.ts";
 export { markdownToHtml, markdownToHtmlDocument } from "./export.ts";
 export type { ExportOptions } from "./export.ts";
-export { LANGUAGES, matchLanguages } from "./highlight.ts";
-export {
-  insertTable,
-  tableMarkdown,
-  openInsertTableDialog,
-  closeInsertTableDialog,
-} from "./menu.ts";
 export type { ToolbarMode, ToolbarSave } from "./toolbar.ts";

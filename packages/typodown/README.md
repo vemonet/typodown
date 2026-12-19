@@ -3,19 +3,30 @@
 [![npm](https://img.shields.io/npm/v/@vemonet/typodown.svg)](https://www.npmjs.com/package/@vemonet/typodown)
 [![license](https://img.shields.io/npm/l/@vemonet/typodown.svg)](https://github.com/vemonet/typodown/blob/main/LICENSE)
 
-An embeddable markdown editor inspired by [Typora](https://typora.io).
+An embeddable markdown editor for the web, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://www.marktext.cc) editor engine.
 
-There is no separate preview pane: the markdown is rendered inline in the text you edit, and the markdown source stays the only source of truth. Move the caret into a heading, bold run, code span or link and its raw markers (`#`, `**`, `` ` ``) show up for that construct only.
+There is no separate preview pane: you edit the rendered document. Move the caret into a heading, bold run, code span or link and its raw markers (`#`, `**`, `` ` ``) show up for that construct only.
+
+MarkText is a great open source markdown editor in the style of [Typora](https://typora.io), but it only exists as a desktop app, built on Electron. Typodown reuses its editor engine to bring the same editor to a VSCode extension, an Android app, a web app and a Tauri desktop app, and this package is the editor they all share.
+
+On top of Muya it adds some improvements and applies a GitHub-like style:
+
+- GitHub-like rendering, with light, dark and a few other themes, or your own.
+- Controls only where they are needed: the row and column tools of the table cell holding the caret.
+- GFM alerts and `:::tip` directive containers drawn as callouts.
+- An optional floating toolbar, a document outline, find and replace, and a raw markdown mode.
+- Export to HTML.
 
 **[⚡️ Live demo →](https://typodown.app)**
 
 ## Features
 
-- Edit the rendered markdown directly, no preview to keep in sync and no rich-text mode.
+- Edit the rendered markdown directly, no preview to keep in sync.
 - Only the construct holding the caret shows its raw syntax, everything else stays rendered.
-- GitHub Flavored Markdown, with syntax highlighting, GFM alerts (`> [!NOTE]`), checkbox lists, editable tables, mermaid diagrams, and LaTeX maths (inline `$...$` and block `$$...$$`, rendered with [KaTeX](https://katex.org)).
-- The usual shortcuts: <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd> bold, <kbd>Ctrl/⌘</kbd>+<kbd>I</kbd> italic, <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> link, <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> indent / outdent, <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> undo / redo.
-- Built on [CodeMirror 6](https://codemirror.net).
+- GitHub Flavored Markdown, with syntax highlighting, GFM alerts (`> [!NOTE]`), `:::tip` directive containers, checkbox lists, editable tables, footnotes, front matter, mermaid diagrams, and LaTeX maths (inline `$...$` and block `$$...$$`, rendered with [KaTeX](https://katex.org)).
+- The usual shortcuts: <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd> bold, <kbd>Ctrl/⌘</kbd>+<kbd>I</kbd> italic, <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> link, <kbd>Ctrl/⌘</kbd>+<kbd>E</kbd> inline code, <kbd>Ctrl/⌘</kbd>+<kbd>F</kbd> find, <kbd>Ctrl/⌘</kbd>+<kbd>/</kbd> raw markdown, <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> indent / outdent, <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> undo / redo.
+- <kbd>Ctrl/⌘</kbd>+click opens a link. <kbd>Ctrl/⌘</kbd>+<kbd>A</kbd> in a code block selects that block, and the document on a second press.
+- In a table, the column toolbar (align, insert, delete) and the row handle (insert, remove, drag) show for the cell holding the caret. <kbd>Tab</kbd> moves to the next cell, <kbd>Ctrl/⌘</kbd>+<kbd>Enter</kbd> adds a row.
 
 ## Install
 
@@ -83,53 +94,42 @@ editor.setTheme("rose-pine");
 }
 ```
 
-### From plain HTML, no bundler
-
-A standalone UMD build (CodeMirror and Lezer bundled in) is available as `dist/index.umd.js` (e.g. on [unpkg](https://unpkg.com)/[jsDelivr](https://www.jsdelivr.com)), exposing a `Typodown` global. It's larger than the npm package (~189 KB gzipped, vs ~16 KB when CodeMirror is shared with the rest of your bundle), since it can't dedupe those dependencies against anything else on the page:
-
-```html
-<link rel="stylesheet" href="https://unpkg.com/@vemonet/typodown/dist/style.css" />
-<script src="https://unpkg.com/@vemonet/typodown/dist/index.umd.js"></script>
-
-<div id="app"></div>
-<script>
-  const editor = Typodown.createTypodown(document.getElementById("app"), {
-    value: "# Hello",
-  });
-</script>
-```
+The stylesheet pulls in Muya's own (fonts and icons included, shipped under `dist/assets`). Muya's CSS is not scoped: it sets a few rules on `:root`, `html` and `body`, so check your page after importing it.
 
 ### Options
 
-| Option             | Type                              | Default                        | Description                                                                                                                                        |
-| ------------------ | --------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `value`            | `string`                          | `""`                           | Initial markdown content.                                                                                                                          |
-| `theme`            | `Theme`                           | `"auto"`                       | Bundled theme name or a custom `data-td-theme` name. `auto` follows the OS preference.                                                             |
-| `placeholder`      | `string`                          | `""`                           | Shown while the document is empty.                                                                                                                 |
-| `spellcheck`       | `boolean`                         | `false`                        | Enable the browser's native spellcheck.                                                                                                            |
-| `html`             | `boolean`                         | `true`                         | Render raw HTML blocks/tags as live widgets.                                                                                                       |
-| `joinSoftBreaks`   | `boolean`                         | `true`                         | Render a paragraph hard-wrapped in the source as one flowing paragraph. Off keeps every source line on its own visual line.                        |
-| `tabSize`          | `number`                          | `4`                            | Spaces per indent level: what <kbd>Tab</kbd> inserts and <kbd>Shift</kbd>+<kbd>Tab</kbd> removes. Also settable later with `editor.setTabSize(n)`. |
-| `toolbar`          | `"auto" \| "shown" \| "hidden"`   | `"auto"`                       | Floating formatting toolbar. `auto` starts visible on small screens and hidden on large ones; a floating button toggles it either way.             |
-| `onChange`         | `(value: string) => void`         |                                | Called whenever the content changes.                                                                                                               |
-| `getClipboardText` | `() => string \| Promise<string>` | `navigator.clipboard.readText` | Read the clipboard for the <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> link shortcut. Provide it where the Clipboard API is blocked (e.g. VSCode webviews).     |
+| Option            | Type                            | Default       | Description                                                                                                                            |
+| ----------------- | ------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`           | `string`                        | `""`          | Initial markdown content.                                                                                                              |
+| `theme`           | `Theme`                         | `"auto"`      | Bundled theme name or a custom `data-td-theme` name. `auto` follows the OS preference.                                                 |
+| `placeholder`     | `string`                        | `""`          | Shown while the document is empty.                                                                                                     |
+| `spellcheck`      | `boolean`                       | `false`       | Enable the browser's native spellcheck.                                                                                                |
+| `html`            | `boolean`                       | `true`        | Render raw HTML blocks and tags.                                                                                                       |
+| `tabSize`         | `number`                        | `4`           | Spaces per indent level (1 to 8). Also settable later with `editor.setTabSize(n)`.                                                     |
+| `toolbar`         | `"auto" \| "shown" \| "hidden"` | `"auto"`      | Floating formatting toolbar. `auto` starts visible on small screens and hidden on large ones; a floating button toggles it either way. |
+| `outline`         | `boolean`                       | `true`        | Floating document outline, toggled from the toolbar.                                                                                   |
+| `persist`         | `boolean \| string`             | `false`       | Remember the toolbar and outline state in `localStorage`. A string sets the storage key prefix.                                        |
+| `save`            | `ToolbarSave`                   |               | Adds a Save button to the toolbar: `{ run, isDirty? }`.                                                                                |
+| `onChange`        | `(value: string) => void`       |               | Called with the markdown after each user edit. Not called by `setValue`.                                                               |
+| `openLink`        | `(url: string) => void`         | `window.open` | Called on <kbd>Ctrl/⌘</kbd>+click on a link. Provide it where `window.open` is blocked (e.g. VSCode webviews, Tauri).                  |
+| `resolveImageSrc` | `(src: string) => string`       |               | Map an image destination to a loadable URL, e.g. to resolve paths relative to the file being edited.                                   |
 
-> `LANGUAGES` and `matchLanguages` are also exported for standalone use with the fenced-code language picker.
+### Methods
 
-## CommonMark compatibility
+`getValue()`, `setValue(markdown)`, `setTheme(theme)`, `setTabSize(n)`, `setRawMarkdown(on)`, `toggleRawMarkdown()`, `isRawMarkdown()`, `highlightMatches(query, caseSensitive)`, `selectRange(line, column, length)`, `focus()`, `destroy()`.
 
-Since Typodown is an overlay on the markdown source rather than a markdown-to-HTML renderer, "CommonMark compliance" is really a property of the parser it is built on rather than of the editor. To put a number on it anyway, [`tests/commonmark-spec.test.ts`](tests/commonmark-spec.test.ts) runs every example in the official [CommonMark spec suite](https://spec.commonmark.org) (652 examples) through a minimal reference HTML renderer built for testing only ([`tests/commonmark-html.ts`](tests/commonmark-html.ts)) and diffs the output against the spec's expected HTML.
+`editor.muya` is the underlying Muya instance and `editor.wrapper` the root element, for anything the wrapper does not cover.
 
-Current result: 612/652 (93.9%). The remaining gaps are parser-level, so the live-preview layer cannot work around them:
-
-- Tabs (10/11 failing): tab characters aren't expanded to the CommonMark-specified 4-column stops for indentation, so a leading tab doesn't trigger indented code the way 4 spaces would.
-- Raw HTML edge cases: a handful of unusual but valid inline tags (unclosed angle brackets spanning lines, HTML comments containing `--`) aren't recognized as HTML and get escaped as text instead.
-- Reference links: a few corner cases (labels containing nested unresolved brackets, Unicode case-folding like `ẞ`/`SS`, ambiguous adjacent reference forms) resolve differently than the spec's backtracking algorithm.
+`markdownToHtml(markdown)` and `markdownToHtmlDocument(markdown, { title })` export a document as an HTML fragment or a standalone page.
 
 ## How it works
 
-Typodown never renders the markdown to HTML: it is a live-preview overlay on the markdown source itself.
+[Muya](https://github.com/marktext/marktext/tree/develop/packages/muya) owns the document: it parses the markdown into a block tree, renders each block as editable DOM, and serializes the tree back to markdown. Typodown mounts it with the plugins needed to edit tables, images, code block languages and emoji, restyles it, and adds the chrome around it.
 
-Markdown is parsed with [`@lezer/markdown`](https://github.com/lezer-parser/markdown) (the same incremental CommonMark parser [`@codemirror/lang-markdown`](https://codemirror.net/docs/ref/#lang-markdown) uses) configured with its `GFM` extension bundle (tables, task lists, strikethrough, autolinks).
+Things to know:
 
-CodeMirror 6 owns the document, caret, selection, undo history and viewport virtualisation, and the markdown text in its buffer is the only source of truth. A `ViewPlugin` (inline and line decorations) and a `StateField` (block-level replacements like tables) walk the Lezer syntax tree over the visible viewport on every change, producing `Decoration`s that style each construct and hide its raw syntax marks (`**`, `#`, backticks, `[...](...)`). When the selection overlaps a construct, its marks are left visible instead, so the source stays editable right where the caret is.
+- Muya writes markdown in its own normalized style (list markers, table padding, emphasis markers). `getValue()` returns your markdown verbatim until the first edit, and Muya's serialization from then on.
+- `:::note` / `:::tip Title` / `:::danger[Title]` directive containers and GFM alerts are drawn as callouts by the wrapper (Muya has no block for them): their marker lines show while the caret is in them.
+- An inline `<svg>...</svg>` is drawn as an image, so its scripts do not run and `currentColor` takes the text colour. Its source shows while the caret is on it.
+- Not rendered: single-line `$$...$$` block maths.
+- `@muyajs/core` is pinned to an exact version, because [`src/muya-fixes.ts`](src/muya-fixes.ts) patches it at runtime: a link parsing regression of that release, and the rendering of inline SVG.

@@ -5,78 +5,11 @@
 // Replace / Replace-all actions. Pure DOM, no framework, styled through the
 // theme.css `--td-*` variables.
 //
-// The actual searching, match highlighting and replacing are CodeMirror's own
-// (`@codemirror/search`): this module only drives that state -- it sets the
-// query (`setSearchQuery`, which lights up every match) and runs the
-// `findNext` / `findPrevious` / `replaceNext` / `replaceAll` commands. The
-// package's built-in panel is never opened; this replaces it so the widget can
-// float where Typora puts it and match the editor's theme.
+// The actual searching, match highlighting and replacing are Muya's own
+// (`muya.search` / `find` / `replace`): this module only drives them and shows
+// the match counter.
 
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  type ViewUpdate,
-  ViewPlugin,
-} from "@codemirror/view";
-import { type EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
-import {
-  SearchQuery,
-  setSearchQuery,
-  getSearchQuery,
-  findNext,
-  findPrevious,
-  replaceNext,
-  replaceAll,
-} from "@codemirror/search";
-
-// Marks for every match of the active query and the currently selected one.
-const matchMark = Decoration.mark({ class: "cm-searchMatch" });
-const selectedMark = Decoration.mark({ class: "cm-searchMatch cm-searchMatch-selected" });
-
-/** Highlight all matches of the active search query in the viewport.
- *
- * `@codemirror/search`'s own highlighter only paints when its built-in panel is
- * open (`if (!panel ...) return Decoration.none`); since Typodown drives search
- * from a custom floating panel and never opens the built-in one, that
- * highlighter stays dark. This replacement decorates the matches whenever a
- * valid query is set, panel or not. Include it alongside `search()` (which
- * still provides the query state and the find / replace commands). */
-export const searchHighlighter: Extension = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-    constructor(view: EditorView) {
-      this.decorations = build(view);
-    }
-    update(update: ViewUpdate): void {
-      if (
-        update.docChanged ||
-        update.selectionSet ||
-        update.viewportChanged ||
-        update.transactions.some((t) => t.effects.some((e) => e.is(setSearchQuery)))
-      ) {
-        this.decorations = build(update.view);
-      }
-    }
-  },
-  { decorations: (v) => v.decorations },
-);
-
-function build(view: EditorView): DecorationSet {
-  const query = getSearchQuery(view.state);
-  if (!query.search || !query.valid) return Decoration.none;
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const { from, to } of view.visibleRanges) {
-    const cursor = query.getCursor(view.state, from, to);
-    for (let m = cursor.next(); !m.done; m = cursor.next()) {
-      const selected = view.state.selection.ranges.some(
-        (r) => r.from === m.value.from && r.to === m.value.to,
-      );
-      builder.add(m.value.from, m.value.to, selected ? selectedMark : matchMark);
-    }
-  }
-  return builder.finish();
-}
+import type { Muya } from "@muyajs/core";
 
 export interface SearchHandle {
   /** Show the panel (prefilling from the current selection) and focus it. */
@@ -84,47 +17,55 @@ export interface SearchHandle {
   /** Hide the panel and clear the query (removing the match highlights). */
   close(): void;
   toggle(): void;
-  /** Recompute the match counter; called by the editor on document changes so
-   * the "3/12" stays accurate while the panel is open. Noop when closed. */
+  /** Called by the editor on document changes: the matches Muya holds are
+   * positions in the old text, so they are recomputed before the next use. */
   refresh(): void;
   destroy(): void;
 }
 
-/** Mount the find & replace panel inside the `.typodown` wrapper (hidden). */
-export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHandle {
+/** Mount the find & replace panel inside the `.typodown` wrapper (hidden).
+ * `focusEditor` returns focus to the document when the panel closes. */
+export function createSearch(
+  wrapper: HTMLElement,
+  muya: Muya,
+  focusEditor: () => void,
+): SearchHandle {
   let visible = false;
   let expanded = false;
   let caseSensitive = false;
+  /** The document changed since the last search (see `refresh`). */
+  let stale = false;
+  /** True while this panel is the one changing the document (replace). */
+  let replacing = false;
 
   // Zero-height sticky anchor holding the panel, so it stays pinned to the top
-  // of the visible editor as the page scrolls (demo site / VS Code webview) or
-  // the editor's own scroller scrolls (desktop app) -- same trick as the
+  // of the visible editor however the host scrolls -- same trick as the
   // formatting toolbar, no per-scroll JS needed.
   const anchor = document.createElement("div");
-  anchor.className = "cm-td-search-anchor";
+  anchor.className = "td-search-anchor";
 
   const panel = document.createElement("div");
-  panel.className = "cm-td-search";
+  panel.className = "td-search";
   panel.style.display = "none";
 
   // -- main row: expand arrow, query input, counter, prev / next, close ------
   const mainRow = document.createElement("div");
-  mainRow.className = "cm-td-search-row";
+  mainRow.className = "td-search-row";
 
   const expandBtn = iconButton("chevron-right", "Show replace");
-  expandBtn.classList.add("cm-td-search-expand");
+  expandBtn.classList.add("td-search-expand");
 
   const searchInput = document.createElement("input");
   searchInput.type = "text";
-  searchInput.className = "cm-td-search-input";
+  searchInput.className = "td-search-input";
   searchInput.placeholder = "Find";
   searchInput.setAttribute("aria-label", "Find");
 
   const count = document.createElement("span");
-  count.className = "cm-td-search-count";
+  count.className = "td-search-count";
 
   const caseBtn = textButton("Aa", "Match case");
-  caseBtn.classList.add("cm-td-search-case");
+  caseBtn.classList.add("td-search-case");
   caseBtn.setAttribute("aria-pressed", "false");
 
   const prevBtn = iconButton("chevron-up", "Previous match");
@@ -135,12 +76,12 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
 
   // -- replace row: input, Replace, Replace all (hidden until expanded) ------
   const replaceRow = document.createElement("div");
-  replaceRow.className = "cm-td-search-row cm-td-search-replace-row";
+  replaceRow.className = "td-search-row td-search-replace-row";
   replaceRow.style.display = "none";
 
   const replaceInput = document.createElement("input");
   replaceInput.type = "text";
-  replaceInput.className = "cm-td-search-input";
+  replaceInput.className = "td-search-input";
   replaceInput.placeholder = "Replace";
   replaceInput.setAttribute("aria-label", "Replace");
 
@@ -156,49 +97,51 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
   // the top while scrolling through the editor (same as the toolbar anchor).
   wrapper.prepend(anchor);
 
-  /** Build the current query from both inputs and push it into the editor
-   * (lighting up the matches). With `select`, also move the selection to the
-   * first match at or after the caret so typing is an incremental find; without
-   * it the selection is left alone (used when only the replace text changed, or
-   * when opening the panel over an existing selection). */
-  function commit(select: boolean): void {
-    const query = new SearchQuery({
-      search: searchInput.value,
-      replace: replaceInput.value,
-      caseSensitive,
-      literal: true,
-    });
-    const spec: Parameters<EditorView["dispatch"]>[0] = { effects: setSearchQuery.of(query) };
-    if (select && query.search && query.valid) {
-      const match = firstMatchFrom(query, view.state, view.state.selection.main.from);
-      if (match) {
-        spec.selection = { anchor: match.from, head: match.to };
-        spec.scrollIntoView = true;
-      }
-    }
-    view.dispatch(spec);
+  /** Run the query, highlighting every match. `index` keeps a given match
+   * active; by default the first one is. */
+  function commit(index = -1): void {
+    muya.search(searchInput.value, { isCaseSensitive: caseSensitive, highlightIndex: index });
+    stale = false;
     updateCount();
+    reveal();
   }
 
+  /** Re-run the query if the document changed under the current matches. */
+  function ensureFresh(): void {
+    if (stale) commit(Math.min(found().index, found().matches.length - 1));
+  }
+
+  const found = () => muya.editor.searchModule;
+
   function updateCount(): void {
-    const query = getSearchQuery(view.state);
-    if (!query.search) {
-      count.textContent = "";
-      return;
-    }
-    if (!query.valid) {
-      count.textContent = "0/0";
-      return;
-    }
-    const sel = view.state.selection.main;
-    let total = 0;
-    let current = 0;
-    const cursor = query.getCursor(view.state);
-    for (let m = cursor.next(); !m.done; m = cursor.next()) {
-      total++;
-      if (m.value.from === sel.from && m.value.to === sel.to) current = total;
-    }
-    count.textContent = `${current}/${total}`;
+    const { index, matches } = found();
+    count.textContent = searchInput.value ? `${index + 1}/${matches.length}` : "";
+  }
+
+  /** Scroll the active match into view. */
+  function reveal(): void {
+    muya.domNode.querySelector(".mu-highlight")?.scrollIntoView({ block: "nearest" });
+  }
+
+  function find(action: "previous" | "next"): void {
+    ensureFresh();
+    muya.find(action);
+    updateCount();
+    reveal();
+  }
+
+  function replace(isSingle: boolean): void {
+    ensureFresh();
+    replacing = true;
+    // `isCaseSensitive` is forwarded to the search Muya re-runs afterwards.
+    muya.replace(replaceInput.value, {
+      isSingle,
+      isRegexp: false,
+      isCaseSensitive: caseSensitive,
+    } as Parameters<Muya["replace"]>[1]);
+    replacing = false;
+    updateCount();
+    reveal();
   }
 
   function setExpanded(v: boolean): void {
@@ -209,8 +152,7 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
   }
 
   // -- events ----------------------------------------------------------------
-  searchInput.addEventListener("input", () => commit(true));
-  replaceInput.addEventListener("input", () => commit(false));
+  searchInput.addEventListener("input", () => commit());
   expandBtn.addEventListener("click", () => {
     setExpanded(!expanded);
     (expanded ? replaceInput : searchInput).focus();
@@ -218,27 +160,13 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
   caseBtn.addEventListener("click", () => {
     caseSensitive = !caseSensitive;
     caseBtn.setAttribute("aria-pressed", String(caseSensitive));
-    caseBtn.classList.toggle("cm-td-search-btn-active", caseSensitive);
-    commit(false);
+    caseBtn.classList.toggle("td-search-btn-active", caseSensitive);
+    commit();
   });
-  prevBtn.addEventListener("click", () => {
-    findPrevious(view);
-    updateCount();
-  });
-  nextBtn.addEventListener("click", () => {
-    findNext(view);
-    updateCount();
-  });
-  replaceBtn.addEventListener("click", () => {
-    commit(false);
-    replaceNext(view);
-    updateCount();
-  });
-  replaceAllBtn.addEventListener("click", () => {
-    commit(false);
-    replaceAll(view);
-    updateCount();
-  });
+  prevBtn.addEventListener("click", () => find("previous"));
+  nextBtn.addEventListener("click", () => find("next"));
+  replaceBtn.addEventListener("click", () => replace(true));
+  replaceAllBtn.addEventListener("click", () => replace(false));
   closeBtn.addEventListener("click", () => close());
   panel.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -246,15 +174,8 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
       close();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (e.target === replaceInput) {
-        commit(false);
-        replaceNext(view);
-      } else if (e.shiftKey) {
-        findPrevious(view);
-      } else {
-        findNext(view);
-      }
-      updateCount();
+      if (e.target === replaceInput) replace(true);
+      else find(e.shiftKey ? "previous" : "next");
     } else if (e.altKey && (e.key === "c" || e.key === "C")) {
       e.preventDefault();
       caseBtn.click();
@@ -272,12 +193,9 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
       panel.style.display = "";
     }
     // Prefill from a single-line selection (Typora / browser behaviour).
-    const sel = view.state.selection.main;
-    if (!sel.empty) {
-      const text = view.state.sliceDoc(sel.from, sel.to);
-      if (text && !text.includes("\n")) searchInput.value = text;
-    }
-    commit(false);
+    const text = document.getSelection()?.toString() ?? "";
+    if (text && !text.includes("\n")) searchInput.value = text;
+    commit();
     searchInput.focus();
     searchInput.select();
   }
@@ -286,8 +204,8 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
     if (!visible) return;
     visible = false;
     panel.style.display = "none";
-    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: "" })) });
-    view.focus();
+    muya.search("");
+    focusEditor();
   }
 
   return {
@@ -298,26 +216,13 @@ export function createSearch(wrapper: HTMLElement, view: EditorView): SearchHand
       else open();
     },
     refresh() {
-      if (visible) updateCount();
+      if (visible && !replacing) stale = true;
     },
     destroy() {
       window.removeEventListener("keydown", onWindowKey);
       anchor.remove();
     },
   };
-}
-
-/** The first match at or after `from`, wrapping around to the document start if
- * there is none before the end. Null when the query matches nothing. */
-export function firstMatchFrom(
-  query: SearchQuery,
-  state: EditorState,
-  from: number,
-): { from: number; to: number } | null {
-  const after = query.getCursor(state, from).next();
-  if (!after.done) return after.value;
-  const wrapped = query.getCursor(state, 0, from).next();
-  return wrapped.done ? null : wrapped.value;
 }
 
 // ---- icons ------------------------------------------------------------------
@@ -346,7 +251,7 @@ function icon(name: string): string {
 function iconButton(name: string, label: string): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "cm-td-search-btn";
+  btn.className = "td-search-btn";
   btn.title = label;
   btn.setAttribute("aria-label", label);
   btn.innerHTML = icon(name);
@@ -359,7 +264,7 @@ function iconButton(name: string, label: string): HTMLButtonElement {
 function textButton(text: string, label: string): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "cm-td-search-btn";
+  btn.className = "td-search-btn";
   btn.title = label;
   btn.setAttribute("aria-label", label);
   btn.textContent = text;

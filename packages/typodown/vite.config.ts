@@ -11,25 +11,15 @@ export default defineConfig({
     emptyOutDir: true,
   },
   pack: [
-    // ESM bundle
+    // ESM bundle. Muya stays an external dependency; its stylesheet is inlined
+    // into dist/style.css, so the fonts and icons it points to are copied along.
     {
       entry: ["src/index.ts", "src/theme.css"],
       dts: {
         tsgo: true,
       },
       exports: true,
-    },
-    // UMD bundle for consumers with no bundler, e.g. <script> in pure HTML
-    {
-      entry: ["src/index.ts"],
-      format: "umd",
-      globalName: "Typodown",
-      platform: "browser",
-      minify: true,
-      deps: { alwaysBundle: [/^@codemirror\//, /^@lezer\//, /^dompurify$/, /^katex$/] },
-      outputOptions: { codeSplitting: false },
-      dts: false,
-      clean: false,
+      copy: [{ from: "../../node_modules/@muyajs/core/lib/assets", to: "dist" }],
     },
   ],
   lint: {

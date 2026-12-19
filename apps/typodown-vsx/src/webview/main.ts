@@ -31,10 +31,10 @@ const VSCODE_THEME_CSS = `
 
 /* Inset the editor without creating a second scrolling surface.
  *
- * The side inset lives on .cm-content, not on the wrapper. Padding the wrapper
- * moves the whole editor in, which takes the CodeMirror scroller's right edge
+ * The side inset lives on .mu-editor, not on the wrapper. Padding the wrapper
+ * moves the whole editor in, which takes the scroller's right edge
  * (and the vertical scrollbar on it) away from the window edge, leaving the bar
- * floating in the middle of the page. Putting it on .cm-content indents only the
+ * floating in the middle of the page. Putting it on .mu-editor indents only the
  * text, so the scroller still spans the full width and its scrollbar stays glued
  * to the right. The desktop app's App.css does the same thing for the same
  * reason, and outline.ts reserves its docked-panel space inside the scroller
@@ -43,9 +43,26 @@ const VSCODE_THEME_CSS = `
   padding: 0 0 2rem;
 }
 
-.typodown .cm-content {
+.typodown :is(.mu-editor, .td-source) {
   padding-left: max(1.5rem, 4vw);
   padding-right: max(1.5rem, 4vw);
+}
+
+/* VS Code styles blockquote, code and kbd in every webview (a filled quote
+ * background, its own preformatted text colour). The editor renders real
+ * elements, so hand those back to the Typodown theme. */
+.typodown blockquote {
+  background: transparent;
+}
+.typodown pre code {
+  color: inherit;
+  font-family: inherit;
+}
+.typodown kbd {
+  color: inherit;
+  background: var(--td-code-bg);
+  border-color: var(--td-border);
+  box-shadow: none;
 }
 
 /* Scrollbars follow the selected Typodown theme, not VS Code's.
@@ -62,11 +79,16 @@ const VSCODE_THEME_CSS = `
 
 /* scrollbar-width does not inherit, so it has to reach the scrollers themselves.
  * The toolbar is excluded because it sets \`none\` to hide its own overflow. */
-.typodown:not(.td-vscode) :not(.cm-td-toolbar) {
+.typodown:not(.td-vscode) :not(.td-toolbar) {
   scrollbar-width: thin;
 }`;
 
-for (const css of [themeCss, VSCODE_THEME_CSS]) {
+// The stylesheet is injected inline, so its relative font and icon URLs would
+// resolve against the webview document: point them at dist/assets, which sits
+// next to this script.
+const assetsUrl = new URL("./assets/", import.meta.url).href;
+
+for (const css of [themeCss.replace(/\.\/assets\//g, assetsUrl), VSCODE_THEME_CSS]) {
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -96,26 +118,9 @@ function resolveImageSrc(src: string): string {
   }
 }
 
-// VS Code webviews block navigator.clipboard, so read it from the extension
-// host (vscode.env.clipboard) via a request/response round-trip.
-let pendingClipboard: ((text: string) => void) | null = null;
-function readClipboard(): Promise<string> {
-  return new Promise((resolve) => {
-    pendingClipboard = resolve;
-    send({ type: "clipboard" });
-    setTimeout(() => {
-      if (pendingClipboard) {
-        pendingClipboard = null;
-        resolve("");
-      }
-    }, 1000);
-  });
-}
-
 const editor = createTypodown(host, {
   value: "",
   theme: "dark",
-  getClipboardText: readClipboard,
   resolveImageSrc,
   // VS Code webviews block window.open, so route Ctrl/⌘-clicked links through
   // the extension host, which opens them with vscode.env.openExternal.
@@ -157,7 +162,6 @@ window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
   if (message.type === "init") {
     themeSetting = message.theme;
     imageBaseUri = message.imageBaseUri;
-    editor.setJoinSoftBreaks(message.joinSoftBreaks);
     editor.setTabSize(message.tabSize);
     applyTheme();
     setContent(message.text);
@@ -167,13 +171,8 @@ window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
   } else if (message.type === "theme") {
     themeSetting = message.theme;
     applyTheme();
-  } else if (message.type === "joinSoftBreaks") {
-    editor.setJoinSoftBreaks(message.join);
   } else if (message.type === "tabSize") {
     editor.setTabSize(message.size);
-  } else if (message.type === "clipboard") {
-    pendingClipboard?.(message.text);
-    pendingClipboard = null;
   }
 });
 

@@ -30,8 +30,6 @@ import {
   Moon,
   Monitor,
   Palette,
-  Check,
-  Settings2,
   ScrollText,
   Save,
   SaveAll,
@@ -67,7 +65,6 @@ import {
 import { useColorMode } from "@/components/color-mode";
 import { SearchPanel } from "@/components/SidebarSearch";
 import { search, toggleSearch } from "@/lib/search";
-import { settings, toggleJoinSoftBreaks } from "@/lib/settings";
 
 const SAVE_SHORTCUT = /mac|iphone|ipad/i.test(navigator.userAgent) ? "Cmd+S" : "Ctrl+S";
 
@@ -201,29 +198,6 @@ const FileExplorer: Component<FileExplorerProps> = (props) => {
           </TooltipTrigger>
           <TooltipContent>Toggle the link graph</TooltipContent>
         </Tooltip>
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger
-              as={DropdownMenuTrigger}
-              class={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "h-7 w-7 shrink-0 px-0",
-              )}
-              aria-label="Editor settings"
-            >
-              <Settings2 class="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent>Editor settings</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent>
-            <DropdownMenuItem onSelect={toggleJoinSoftBreaks}>
-              <Show when={settings.joinSoftBreaks()} fallback={<span class="mr-2 size-3.5" />}>
-                <Check class="mr-2 size-3.5" />
-              </Show>
-              Join wrapped lines
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger

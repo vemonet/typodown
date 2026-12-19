@@ -78,9 +78,6 @@ class TypodownEditorProvider implements vscode.CustomTextEditorProvider {
     // Push settings to the webview when they change.
     const configSub = vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("typodown.theme")) post({ type: "theme", theme: readTheme() });
-      if (e.affectsConfiguration("typodown.joinSoftBreaks")) {
-        post({ type: "joinSoftBreaks", join: readJoinSoftBreaks() });
-      }
       if (e.affectsConfiguration("typodown.tabSize")) {
         post({ type: "tabSize", size: readTabSize() });
       }
@@ -99,7 +96,6 @@ class TypodownEditorProvider implements vscode.CustomTextEditorProvider {
           text: syncedText,
           theme: readTheme(),
           imageBaseUri: `${webview.asWebviewUri(documentDirectory).toString()}/`,
-          joinSoftBreaks: readJoinSoftBreaks(),
           tabSize: readTabSize(),
         });
       } else if (message.type === "edit") {
@@ -119,8 +115,6 @@ class TypodownEditorProvider implements vscode.CustomTextEditorProvider {
         applyQueue = applyQueue
           .then(() => this.replaceDocument(document, message.text))
           .then(settle, settle);
-      } else if (message.type === "clipboard") {
-        void vscode.env.clipboard.readText().then((text) => post({ type: "clipboard", text }));
       } else if (message.type === "openLink") {
         void vscode.env.openExternal(vscode.Uri.parse(message.url));
       }
@@ -195,10 +189,6 @@ function readTheme(): ThemeSetting {
     value === "solarized-dark"
     ? value
     : "editor";
-}
-
-function readJoinSoftBreaks(): boolean {
-  return vscode.workspace.getConfiguration("typodown").get<boolean>("joinSoftBreaks") !== false;
 }
 
 function readTabSize(): number {

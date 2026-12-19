@@ -8,11 +8,11 @@
     <title>Typodown · Markdown editor</title>
     <meta
       name="description"
-      content="Typodown is an open source Markdown editor inspired by Typora. It renders GitHub Flavored Markdown inline and reveals the raw syntax on the block under your cursor."
+      content="Typodown is an open source Markdown editor for VSCode, desktop, Android and the web, built on Muya, the MarkText editor engine. It renders GitHub Flavored Markdown where you type and reveals the raw syntax under your cursor."
     />
     <meta
       name="keywords"
-      content="markdown editor, WYSIWYG, GitHub Flavored Markdown, GFM, Typora, contenteditable, TypeScript, rich text editor"
+      content="markdown editor, WYSIWYG, GitHub Flavored Markdown, GFM, MarkText, Muya, Typora, VSCode extension, Tauri, PWA, TypeScript"
     />
     <meta name="author" content="Vincent Emonet" />
     <meta name="robots" content="index, follow" />
@@ -25,7 +25,7 @@
     <meta property="og:title" content="Typodown · Markdown editor" />
     <meta
       property="og:description"
-      content="Typodown is an open source Markdown editor inspired by Typora. It renders GitHub Flavored Markdown inline and reveals the raw syntax on the block under your cursor."
+      content="Typodown is an open source Markdown editor for VSCode, desktop, Android and the web, built on Muya, the MarkText editor engine. It renders GitHub Flavored Markdown where you type and reveals the raw syntax under your cursor."
     />
     <meta property="og:url" content="https://typodown.app/" />
     <meta property="og:image" content="https://typodown.app/logo.png" />
@@ -36,7 +36,7 @@
     <meta name="twitter:title" content="Typodown · Markdown editor" />
     <meta
       name="twitter:description"
-      content="Typodown is an open source Markdown editor inspired by Typora. It renders GitHub Flavored Markdown inline and reveals the raw syntax on the block under your cursor."
+      content="Typodown is an open source Markdown editor for VSCode, desktop, Android and the web, built on Muya, the MarkText editor engine. It renders GitHub Flavored Markdown where you type and reveals the raw syntax under your cursor."
     />
     <meta name="twitter:image" content="https://typodown.app/logo.png" />
 
@@ -48,7 +48,7 @@
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web",
         "url": "https://typodown.app/",
-        "description": "Typodown is an open source Markdown editor inspired by Typora. It renders GitHub Flavored Markdown inline and reveals the raw syntax on the block under your cursor.",
+        "description": "Typodown is an open source Markdown editor for VSCode, desktop, Android and the web, built on Muya, the MarkText editor engine. It renders GitHub Flavored Markdown where you type and reveals the raw syntax under your cursor.",
         "author": { "@type": "Person", "name": "Vincent Emonet" },
         "license": "https://opensource.org/licenses/MIT",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -108,8 +108,7 @@
       }
       /* Let the editor blend into the page rather than look like a white card;
          code blocks etc. keep their own borders so they stay delineated. */
-      #editor .typodown,
-      #editor .cm-editor {
+      #editor .typodown {
         background: transparent;
       }
       .bar {
@@ -426,8 +425,7 @@
         font-weight: 600;
       }
       /* <kbd> styled like a keyboard key: centered, with a drop + inset
-         bevel shadow so it reads as a raised key, not a code pill. Mirrors the
-         editor's .cm-td-html kbd rule. */
+         bevel shadow so it reads as a raised key, not a code pill. */
       .hero kbd,
       .features kbd,
       .demo-head kbd {
@@ -625,11 +623,6 @@
       main {
         margin: 0.75rem auto 3rem;
       }
-      /* Inline icons reused from the navbar inside the forms table. */
-      #editor .cm-td-table td svg {
-        vertical-align: middle;
-        margin-right: 0.35em;
-      }
     </style>
   </head>
 
@@ -711,8 +704,9 @@
         the page.
       </p>
       <p class="hero-sub">
-        Open source and cross-platform, inspired by
-        <a href="https://typora.io/" target="_blank" rel="noopener">Typora</a>.
+        Open source and cross-platform, built on
+        <a href="https://github.com/marktext/marktext" target="_blank" rel="noopener">Muya</a>, the
+        <a href="https://www.marktext.cc" target="_blank" rel="noopener">MarkText</a> editor engine.
       </p>
       <div class="hero-cta">
         <a class="btn" href="vscode:extension/vemonet.typodown" title="Open in Visual Studio Code">
@@ -1059,7 +1053,7 @@
 
       const SAMPLE = `---
 type: Software
-description: An open source markdown editor inspired by Typora
+description: An open source markdown editor built on Muya, for VSCode, desktop, Android and the web
 ---
 
 # Typodown
@@ -1068,14 +1062,16 @@ Move your caret into a **bold term**, \`code span\` or [link](/) and its raw mar
 
 ## Why?
 
-[**Typora**](https://typora.io) nailed markdown editing: you edit the rendered document directly. But it is a closed-source desktop app, so that experience stops at its Electron window.
+[**MarkText**](https://www.marktext.cc) is a great open source markdown editor in the style of [Typora](https://typora.io): you edit the rendered document directly. It only exists as a desktop app though, built on Electron.
 
-[**Marktext**](https://marktext.me/) came up with a really good open-source alternative to Typora. However, as a long time Typora user, a few things were not feeling right:
+We wanted the same editor as a VSCode extension, an Android app, a web app (PWA), and a desktop app on the lighter [Tauri](https://tauri.app) framework.
 
-- Marktext is not as minimalist as Typora. It has a different design philosophy where it shows all available actions on the screen. Which might be good for some users, but not zen enough for me.
-- Despite many themes I could not find a good imitation of GitHub style markdown rendering, which is arguably the style developers are the most exposed to, and custom CSS seems to have its limitations.
+So **Typodown** reuses [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the MarkText editor engine, adds some improvements and applies a GitHub-like style:
 
-**Typodown** brings Typora's editing experience to the open-source world, the web, VSCode and smartphones, with a minimalist design, GitHub style rendering, and more.
+- GitHub-like rendering, with light, dark and a few other themes.
+- Controls only where they are needed: the row and column tools of the table you are editing.
+- GFM alerts (\`> [!NOTE]\`) and \`:::tip\` directive containers drawn as callouts.
+- A floating toolbar, a document outline, find and replace, and a raw markdown mode.
 
 ## Usage
 
@@ -1092,7 +1088,7 @@ Typodown comes in several forms (and table columns can be left, center, or right
 
 ### 🧩 VSCode extension
 
-Install **Typodown** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=vemonet.typodown), then open any \`.md\` file and launch the editor from:
+Install **Typodown** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=vemonet.typodown) then open any \`.md\` file and launch the editor from:
 
 - the **Open with Typodown** button in the editor title bar,
 - the explorer **right-click** context menu, or
@@ -1109,7 +1105,7 @@ By default the editor follows your VSCode color theme. Pin it to a GitHub-like l
 
 Open a folder of markdown files, with a file explorer tree on the left. You can also open a single \`.md\` file, or just double-click a \`.md\` file in your file manager.
 
-Additionally the app enables a **graph view** built from files using the [Open Knowledge Format (OKF)](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf): see how your notes link to each other, and jump to any node.
+Additionally the app enables a **graph view** built from files using the [Open Knowledge Format (OKF)](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) to show how your notes link to each other, and jump to any node.
 
 On macOS the app is only ad-hoc signed, not notarized (that requires a paid Apple Developer account), so macOS will refuse to open it on the first try. After dragging it to your Applications folder, **right-click the app → Open**, then confirm in the dialog. You only need to do this once.
 
@@ -1134,7 +1130,7 @@ A floating toolbar gives you the formatting actions on a touch screen, where key
 
 ### 📦 npm package
 
-Embed the editor in any web app, framework-agnostic, built with [CodeMirror 6](https://codemirror.net/). Install it from npm:
+Embed the editor in any web app, framework-agnostic. Install it from npm:
 
 \`\`\`sh
 npm i --save @vemonet/typodown
@@ -1161,9 +1157,6 @@ editor.focus();
 editor.destroy();
 \`\`\`
 
-> [!TIP]
-> A standalone UMD build (CodeMirror bundled in) is also available on [unpkg](https://unpkg.com) / [jsDelivr](https://www.jsdelivr.com), exposing a \`Typodown\` global for use from plain HTML with no bundler.
-
 ## Features
 
 ### Inline formatting
@@ -1174,7 +1167,7 @@ Select some text and press <kbd>Ctrl/⌘</kbd> + <kbd>B</kbd>, <kbd>Ctrl/⌘</kb
 
 ### Lists
 
-Unordered lists nest with different bullets per level (Tab / ⇧+Tab):
+Unordered lists nest with a different bullet per level (Tab / ⇧+Tab):
 
 - Fruit
     - Apple
@@ -1192,6 +1185,23 @@ Task lists stay interactive:
 
 - [x] Parse GitHub Flavored Markdown
 - [ ] Create new JS framework
+
+### Tables
+
+Click in a cell: the column toolbar (align, insert, delete) shows above its column, and a handle next to its row opens the row menu, or drags the row.
+
+| Shortcut                           | Action                             |
+| :--------------------------------- | :--------------------------------- |
+| <kbd>Tab</kbd>                     | Next cell                          |
+| <kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> | New row below                      |
+
+### Code blocks
+
+Code is highlighted as you type, and <kbd>Ctrl/⌘</kbd> + <kbd>A</kbd> selects the block you are in first, then the whole document:
+
+\`\`\`ts
+const editor = createTypodown(element, { value: "# Hello" });
+\`\`\`
 
 ### Alerts
 
@@ -1231,7 +1241,7 @@ Fenced code blocks with the \`mermaid\` language render as live diagrams when id
 flowchart LR
   A[Write markdown] --> B{Cursor on it?}
   B -- yes --> C[Show raw syntax]
-  B -- no --> D[Render live preview]
+  B -- no --> D[Show it rendered]
 \`\`\`
 
 ### LaTeX maths
@@ -1241,8 +1251,6 @@ Inline maths like $f = \\frac{2\\pi}{T}$ and $E = mc^2$ renders with KaTeX, and 
 $$
 \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
 $$
-
-Single-line block maths works too: $$\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$$
 
 ### Image
 
@@ -1265,7 +1273,7 @@ Inline HTML like <kbd>Ctrl</kbd> + <kbd>K</kbd>, <span style="color: var(--td-ca
 
 ### Themes
 
-Available themes: \`light\`, \`dark\`, \`system\`, \`dracula\`, \`nord\`, \`solarized-light\`, \`solarized-dark\`
+Available themes: \`light\`, \`dark\`, \`auto\`, \`dracula\`, \`nord\`, \`solarized-light\`, \`solarized-dark\`
 
 Define a custom theme:
 
@@ -1289,11 +1297,9 @@ Define a custom theme:
 }
 \`\`\`
 
-### Lightweight and scalable
+### Lightweight app
 
-[Measured actions](https://github.com/vemonet/typodown/blob/main/packages/typodown/tests/benchmark/RESULTS.md) complete in the 1-30 ms range, comparable to alternatives. Typodown scales well on large documents because [CodeMirror](https://codemirror.net) renders only the visible viewport and a small buffer, instead of mounting the entire document in the DOM.
-
-The desktop/smartphone app is built with [SolidJS](https://www.solidjs.com) and [Tauri](https://tauri.app), which is more lightweight than Electron, used by most alternatives, and uses the system webview instead of bundling Chromium. The app is ~10 MB on disk, compared to ~200 MB for an Electron app.
+The desktop and Android app is built with [SolidJS](https://www.solidjs.com) and [Tauri](https://tauri.app), which uses the system webview instead of bundling Chromium like Electron does. The app is ~10 MB on disk, compared to ~200 MB for an Electron app..
 
 [^1]: Footnotes are useful for citations and additional context.
 

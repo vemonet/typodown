@@ -1,8 +1,14 @@
-/* @vemonet/typodown - themes for the CodeMirror 6 live-preview editor.
+/* @vemonet/typodown - GitHub-like look for the Muya editor.
+ *
+ * Muya's own stylesheet is imported first, then restyled: its colours are
+ * remapped onto the `--td-*` theme variables below and its typography is
+ * tightened to the GitHub markdown look.
  *
  * Theming is driven by CSS variables on `.typodown`, selected via the
  * `data-td-theme` attribute; "auto" follows the OS colour-scheme preference.
  * Embedders can add their own named theme by remapping these variables. */
+
+@import "@muyajs/core/lib/core.css";
 
 .typodown {
   --td-fg: #1f2328;
@@ -271,776 +277,418 @@
   }
 }
 
-/* ---- CodeMirror surface ------------------------------------------------- */
+/* ---- Muya variables ------------------------------------------------------ */
 
+/* Muya's palette, expressed through the Typodown theme. The editor copies the
+ * resolved values onto Muya's floating tools, which live in <body>. */
+.typodown {
+  --theme-color: var(--td-link);
+  --highlight-color: color-mix(in srgb, var(--td-warning) 45%, transparent);
+  --selection-color: var(--td-selection);
+  --editor-color: var(--td-fg);
+  --editor-color-80: color-mix(in srgb, var(--td-fg) 80%, transparent);
+  --editor-color-50: color-mix(in srgb, var(--td-fg) 50%, transparent);
+  --editor-color-30: color-mix(in srgb, var(--td-fg) 30%, transparent);
+  --editor-color-10: color-mix(in srgb, var(--td-fg) 10%, transparent);
+  --editor-color-04: color-mix(in srgb, var(--td-fg) 4%, transparent);
+  --editor-bg-color: var(--td-bg);
+  --delete-color: var(--td-caution);
+  --icon-color: var(--td-muted);
+  --code-block-bg-color: var(--td-code-block-bg);
+  --table-border-color: var(--td-border);
+  --input-bg-color: var(--td-code-bg);
+  --button-font-color: var(--td-fg);
+  --button-bg-color: var(--td-bg);
+  --button-border: 1px solid var(--td-border);
+  --button-bg-color-hover: var(--td-block-bg);
+  --button-border-hover: 1px solid var(--td-border);
+  --float-bg-color: var(--td-bg);
+  --float-hover-color: var(--td-block-bg);
+  --float-border-color: var(--td-border);
+  --float-shadow: 0 0 0 1px var(--td-border-muted), 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+/* ---- layout --------------------------------------------------------------- */
+
+.typodown {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .typodown * {
   box-sizing: border-box;
 }
-
-.typodown .cm-editor {
-  height: 100%;
-  background: var(--td-bg);
-  color: var(--td-fg);
+/* Scrolls when the host gives the wrapper a fixed height; otherwise it is as
+ * tall as the document and the page scrolls. */
+.typodown .td-scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
-.typodown .cm-editor.cm-focused {
-  outline: none;
-}
-.typodown .cm-scroller {
+.typodown .mu-editor {
+  padding: 1rem 1.25rem 4rem;
   font-family: var(--td-font);
   font-size: 16px;
   line-height: 1.6;
+  color: var(--td-fg);
+  caret-color: var(--td-fg);
+  outline: none;
   -webkit-font-smoothing: antialiased;
 }
-.typodown[data-td-raw] .cm-scroller {
-  font-family: var(--td-mono);
-}
-.typodown .cm-content {
-  padding: 1rem 1.25rem;
-  caret-color: var(--td-fg);
-  max-width: 100%;
-  min-width: 0;
-}
-.typodown .cm-td-toolbar-anchor-visible ~ .cm-editor .cm-content {
+.typodown .td-toolbar-anchor-visible ~ .td-scroller .mu-editor,
+.typodown .td-toolbar-anchor-visible ~ .td-scroller .td-source {
   padding-top: 3.5rem;
 }
-.typodown .cm-line {
-  padding: 0;
-}
-/* The blank line that separates two paragraphs is removed from layout, so arrow
- * keys skip it symmetrically and there is no stray empty line; the paragraph gap
- * is applied as padding above the following content line instead. */
-.typodown .cm-line.cm-td-blank-sep {
+.typodown .mu-editor[hidden],
+.typodown .td-source[hidden] {
   display: none;
 }
-/* The paragraph gap is a transparent top *border* (not a margin, CodeMirror
- * does not measure line margins, which would break click/caret coordinates).
- * `background-clip: padding-box` keeps a following block's own background from
- * filling the border area, so the gap shows the editor background even between
- * two blocks that both have backgrounds (e.g. adjacent blockquotes/alerts). */
-.typodown .cm-line.cm-td-para-gap {
-  border-top: 0.7em solid transparent;
-  background-clip: padding-box;
-}
-.typodown .cm-cursor {
-  border-left-color: var(--td-fg);
-}
-/* The selection highlight is the browser's own (`::selection`), not the layer
- * `drawSelection()` paints. drawSelection is still on for its caret layer (see
- * editor.ts), but its selection layer is unusable here on two counts:
- *
- *  - It is a sibling of `.cm-content` at a negative z-index, so it paints
- *    *under* every in-flow background. Any line that has one of its own -- a
- *    fenced code block, front matter -- hid the highlight completely.
- *  - Its cross-line bands run from `leftSide` to `rightSide`, which CodeMirror
- *    derives from the content box plus the *first* line's padding. With a page
- *    inset on `.cm-content` (and per-block line padding) those edges land in
- *    the margin, so a multi-line selection leaked out on both sides.
- *
- * The native highlight has neither problem: the browser paints it over any
- * background and clips it to the text it covers. Rendered widgets (tables,
- * idle code blocks) sit outside `.cm-line` and already relied on it, so this
- * leaves one mechanism for the whole editor instead of two.
- *
- * The extra `.cm-editor` class and `!important` are both needed to outrank
- * drawSelection's `hideNativeSelection` theme, which blanks `::selection` on
- * `.cm-line` with `!important` of its own. */
-.typodown .cm-editor .cm-content ::selection,
-.typodown .cm-editor .cm-line ::selection,
-.typodown .cm-editor .cm-line::selection {
-  background: var(--td-selection) !important;
-}
-.typodown .cm-selectionLayer {
-  display: none;
-}
-.typodown .cm-placeholder {
+
+/* Placeholder, shown on the single empty paragraph of an empty document. */
+.typodown.td-empty .mu-container > :first-child::before {
+  content: var(--td-placeholder, "");
+  position: absolute;
   color: var(--td-faint);
+  pointer-events: none;
 }
 
-/* ---- headings ----------------------------------------------------------- */
+/* Raw markdown source mode: a plain textarea sized to its content. */
+.typodown .td-source {
+  display: block;
+  width: 100%;
+  padding: 1rem 1.25rem 4rem;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--td-fg);
+  font: 14px/1.6 var(--td-mono);
+  tab-size: 4;
+}
 
-/* Every heading gets the same top breathing room regardless of whether a
- * blank line precedes it in the source -- CommonMark lets a heading interrupt
- * a paragraph without one, and the visual gap shouldn't depend on that. It is
- * deliberately NOT the `cm-td-para-gap` border (live-preview.ts skips adding
- * that to heading lines) so the spacing stays constant instead of stacking
- * with it when a blank line happens to also be present. */
-.typodown .cm-td-heading {
+/* ---- document typography ------------------------------------------------------ */
+
+/* The host owns the page width and margins, so Muya's fixed 800px column and
+ * side padding are dropped: pad `.mu-editor` to inset the text. */
+.typodown .mu-container {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--td-fg);
+}
+
+.typodown .mu-container :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 0.6em;
+  padding: 0.3em 0;
+  color: var(--td-fg);
   font-weight: 600;
-  line-height: 25.6px;
-  vertical-align: top;
+  line-height: 1.25;
+  /* Keeps a heading reached from the outline clear of the floating toolbar. */
+  scroll-margin-top: 4rem;
 }
-/* `min-height`, not `height`: a heading long enough to wrap needs the line box
- * to grow with it, otherwise the extra visual rows spill out of a fixed-height
- * box and paint over the content below. `vertical-align: top` on the heading
- * itself is what keeps the unwrapped case at exactly one 25.6px row: a 2em
- * glyph box aligned on the baseline sticks out above the strut and would
- * inflate the line box by ~6px per heading. */
-.typodown .cm-line:has(.cm-td-heading) {
-  min-height: 25.6px;
-}
-.typodown .cm-td-paragraph-gap {
-  height: 11.2px;
-}
-.typodown .cm-td-directive-gap {
-  background-image: linear-gradient(to right, var(--td-alert-color) 0 0.25em, transparent 0.25em);
-  background-repeat: no-repeat;
-}
-.typodown .cm-td-h1 {
+.typodown .mu-container h1 {
   font-size: 2em;
-  /* --td-heading-border, not --td-border-muted: in the dark palette the muted
-   * border sits almost on top of the background and the rule vanishes. */
 }
-.typodown .cm-td-h2 {
+.typodown .mu-container h2 {
   font-size: 1.5em;
 }
-.typodown .cm-td-h1 {
-  position: relative;
-  top: -12px;
+.typodown .mu-container :is(h1, h2) {
+  margin-bottom: 0.4em;
+  border-bottom: 1px solid var(--td-heading-border);
 }
-.typodown .cm-td-h2 {
-  position: relative;
-  top: -7px;
-}
-.typodown .cm-line:has(.cm-td-h1),
-.typodown .cm-line:has(.cm-td-h2) {
-  box-shadow: inset 0 -1px 0 var(--td-heading-border);
-}
-.typodown .cm-td-h3 {
+.typodown .mu-container h3 {
   font-size: 1.25em;
 }
-.typodown .cm-td-h4 {
+.typodown .mu-container h4 {
   font-size: 1em;
 }
-.typodown .cm-td-h5 {
+.typodown .mu-container h5 {
   font-size: 0.875em;
 }
-.typodown .cm-td-h6 {
+.typodown .mu-container h6 {
   font-size: 0.85em;
   color: var(--td-muted);
 }
+.typodown .mu-container > :first-child {
+  margin-top: 0;
+}
 
-/* ---- inline constructs -------------------------------------------------- */
-
-.typodown .cm-td-mark {
-  color: var(--td-faint);
-  font-weight: normal;
-  font-style: normal;
-}
-.typodown .cm-td-strong {
-  font-weight: 600;
-}
-.typodown .cm-td-em {
-  font-style: italic;
-}
-.typodown .cm-td-strike {
-  text-decoration: line-through;
-}
-.typodown .cm-td-link {
+.typodown :is(a.mu-inline-rule, span.mu-inline-rule.mu-link) {
   color: var(--td-link);
 }
-.typodown .cm-td-footnote-ref {
-  color: var(--td-link);
-  font-size: 0.75em;
-  font-weight: 600;
-  line-height: 0;
-  vertical-align: super;
-}
-.typodown .cm-td-footnote-source {
-  color: var(--td-link);
-}
-.typodown .cm-line.cm-td-footnote-definition {
-  color: var(--td-muted);
-  font-size: 0.9em;
-  padding-left: 1.25em;
-}
-.typodown .cm-line.cm-td-footnote-continuation {
-  padding-left: 2.5em;
-}
-.typodown .cm-td-inline-code {
-  font-family: var(--td-mono);
-  font-size: 0.9em;
+.typodown code.mu-inline-rule {
+  padding: 0.2em 0.4em;
   color: var(--td-code-fg);
+  font-size: 0.85em;
+  font-family: var(--td-mono);
   background: var(--td-code-bg);
   border-radius: 6px;
-  padding: 0.2em 0.4em;
 }
-
-/* ---- fenced code -------------------------------------------------------- */
-
-/* The three backticks are never shown; fence lines are dropped from layout. */
-.typodown .cm-line.cm-td-fence-hidden {
-  display: none;
-}
-
-/* All four edges are inset box-shadows rather than borders. Inset shadows are
- * anchored to the padding box, not the border box, so the left/right lines
- * stay put, as plain borders they'd span the whole (taller) border box and
- * poke a square stub above the rounded corner when the paragraph gap below
- * adds a thick transparent border-top for spacing. Each side is its own
- * custom property so a more specific rule can fill in just the sides it owns
- * without clobbering the others. */
-.typodown .cm-td-code {
-  --cm-td-code-top: inset 0 0 0 transparent;
-  --cm-td-code-bottom: inset 0 0 0 transparent;
-  /* The type scale is a property so lengths that have to line up with the
-   * surrounding (full-size) text can divide it back out -- see the quote
-   * gutter on `.cm-td-quote.cm-td-code`. */
-  --cm-td-code-scale: 0.9;
-  background: var(--td-code-block-bg);
-  color: var(--td-code-fg);
-  font-family: var(--td-mono);
-  font-size: calc(1em * var(--cm-td-code-scale));
-  line-height: 25.6px;
-  padding: 0 16px;
-  box-shadow:
-    inset 1px 0 0 var(--td-border-muted),
-    inset -1px 0 0 var(--td-border-muted),
-    var(--cm-td-code-top),
-    var(--cm-td-code-bottom);
-}
-.typodown .cm-td-code-widget {
-  position: relative;
-  overflow: auto hidden;
-  border-top: 6px solid transparent;
-  padding: 10px 16px;
-  /* The transparent top border provides the paragraph gap. Add its width to
-   * the vertical top radius so the visible padding edge still curves by 6px. */
-  border-radius: 6px 6px 6px 6px / 12px 12px 6px 6px;
-  background: var(--td-code-block-bg);
-  background-clip: padding-box;
-  box-shadow: inset 0 0 0 1px var(--td-border-muted);
-  color: var(--td-code-fg);
-  font-family: var(--td-mono);
-  font-size: 0.9em;
-  line-height: 25.6px;
-  white-space: pre;
-}
-.typodown .cm-td-code-widget > code {
-  display: block;
-  margin: 0;
+.typodown *:not(.mu-hide)::selection,
+.typodown .mu-selection {
   padding: 0;
   color: inherit;
-  background: none;
-  font: inherit;
-}
-.typodown .cm-td-code-widget > .cm-td-copy {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-}
-.typodown .cm-td-code-widget-wide-gap {
-  border-top-width: 12px;
-  border-radius: 6px 6px 6px 6px / 18px 18px 6px 6px;
-}
-.typodown .cm-td-code-widget-quoted {
-  margin-left: 1em;
-  box-shadow:
-    -1em 0 0 -0.75em var(--td-border),
-    inset 0 0 0 1px var(--td-border-muted);
-}
-.typodown .cm-td-code-widget-frame {
-  position: relative;
-  padding-left: 1.25em;
-}
-.typodown .cm-td-code-widget-frame > .cm-td-code-widget-bullet {
-  position: absolute;
-  left: 0;
-  top: 0.7em;
-}
-/* Container indentation belongs to the rendered block, not its code text. */
-.typodown .cm-line.cm-td-code-indented {
-  margin-left: var(--cm-td-code-indent);
-}
-.typodown .cm-line.cm-td-code-list-first {
-  position: relative;
-}
-.typodown .cm-line.cm-td-code-list-first > .cm-td-fence-bullet {
-  position: absolute;
-  left: calc(-1 * var(--cm-td-code-indent));
-}
-/* Active code uses the same vertical inset as the idle block widget. The gap
- * width is a custom property because a quote / alert gutter has to reach back
- * up through it (see `.cm-td-quote.cm-td-code::before`). */
-.typodown .cm-td-code-top {
-  --cm-td-code-top: inset 0 1px 0 var(--td-border-muted);
-  --cm-td-code-gap: 6px;
-  border-top: var(--cm-td-code-gap) solid transparent;
-  background-clip: padding-box;
-  border-top-left-radius: 6px 12px;
-  border-top-right-radius: 6px 12px;
-  padding-top: 10px;
-  padding-right: 48px;
-  position: relative;
-}
-/* A code block right below a quote / alert / directive gets a wider gap, so the
- * two boxed regions do not read as one stack. The vertical top radius tracks
- * the border width (border + 6px) to keep the visible corner curve constant. */
-.typodown .cm-line.cm-td-code-top.cm-td-code-wide-gap {
-  --cm-td-code-gap: 12px;
-  border-top-left-radius: 6px 18px;
-  border-top-right-radius: 6px 18px;
-}
-/* Longhands only: a `border-radius` shorthand here would also zero the top
- * radii on a single-line block, which is both `-top` and `-bottom` at once. */
-.typodown .cm-td-code-bottom {
-  --cm-td-code-bottom: inset 0 -1px 0 var(--td-border-muted);
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
-  padding-bottom: 10px;
-  /* Anchor for the floating language selector. */
-  position: relative;
-}
-/* Front matter top: like cm-td-code-top but no paragraph gap border, since
- * YAML front matter is always at position 0 of the document. */
-.typodown .cm-td-fm {
-  line-height: var(--cm-td-fm-line-height);
-}
-.typodown .cm-td-fm-top {
-  --cm-td-code-top: inset 0 1px 0 var(--td-border-muted);
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
-  padding-top: 10px;
+  background: var(--td-selection);
 }
 
-/* The language selector floats just outside the block's bottom-right corner
- * (straddling the border) so the block keeps its size. */
-.typodown .cm-td-lang {
-  position: absolute;
-  right: 8px;
-  bottom: 0;
-  transform: translateY(50%);
-  z-index: 1;
-}
-.typodown .cm-td-lang-input {
-  font-family: var(--td-font);
-  font-size: 0.75rem;
-  line-height: 1.4;
+/* ---- blockquotes and GFM alerts ---------------------------------------------- */
+
+.typodown .mu-container blockquote {
   color: var(--td-muted);
+}
+.typodown .mu-container blockquote::before {
+  width: 0.25em;
+  background: var(--td-border);
+  border-radius: 2px;
+}
+/* `> [!NOTE]` and friends: Muya has no alert block, so the editor tags the
+ * quote with `data-td-alert` and the marker line is tinted here. */
+.typodown blockquote[data-td-alert] {
+  color: var(--td-fg);
+}
+.typodown blockquote[data-td-alert]::before {
+  background: var(--td-alert);
+}
+.typodown blockquote[data-td-alert] > p:first-child::first-line {
+  color: var(--td-alert);
+  font-weight: 600;
+}
+.typodown :is([data-td-alert="note"], [data-td-directive="note"]) {
+  --td-alert: var(--td-note);
+}
+.typodown :is([data-td-alert="tip"], [data-td-directive="tip"]) {
+  --td-alert: var(--td-tip);
+}
+.typodown :is([data-td-alert="important"], [data-td-directive="important"]) {
+  --td-alert: var(--td-important);
+}
+.typodown :is([data-td-alert="warning"], [data-td-directive="warning"]) {
+  --td-alert: var(--td-warning);
+}
+.typodown :is([data-td-alert="caution"], [data-td-directive="caution"]) {
+  --td-alert: var(--td-caution);
+}
+
+/* `:::tip` directive containers: the editor tags every block of one with
+ * `data-td-directive`, and its first and last paragraph as open / close.
+ * The accent bar is the first quarter of a wide left border, so it runs
+ * unbroken down blocks of any kind and insets them, lists and code included. */
+.typodown .mu-container [data-td-directive] {
+  margin-block: 0;
+  border: 0 solid transparent;
+  border-left-width: 1em;
+  border-image: linear-gradient(to right, var(--td-alert) 25%, transparent 25%) 0 0 0 100% / 0 0 0
+    1em;
+  background-clip: padding-box;
+}
+.typodown .mu-container [data-td-directive-open] {
+  margin-top: 0.5em;
+}
+.typodown .mu-container [data-td-directive-close] {
+  margin-bottom: 0.5em;
+}
+/* The `:::` fence lines show only while the caret is in their paragraph:
+ * everything up to the first line break of the opening paragraph, everything
+ * from the last line break of the closing one. The title stands in. */
+.typodown [data-td-directive-open]:not(.mu-active) > .mu-content > :not(.mu-soft-line-break ~ *),
+.typodown
+  [data-td-directive-close]:not(.mu-active)
+  > .mu-content
+  > :not(:has(~ .mu-soft-line-break)) {
+  display: none;
+}
+.typodown [data-td-directive-open]:not(.mu-active)::before {
+  content: attr(data-td-directive-title);
+  display: block;
+  color: var(--td-alert);
+  font-weight: 600;
+}
+
+/* ---- inline SVG -------------------------------------------------------------- */
+
+/* An inline `<svg>` is a span holding its source, with the drawing in
+ * `--td-svg` (see muya-fixes.ts). While the caret is elsewhere Muya hides the
+ * tag before it (`.mu-hide`): show the drawing and hide the rest of the source.
+ * With the caret on it the source shows, like any other inline HTML. */
+.typodown .mu-hide + .td-inline-svg {
+  display: inline-block;
+  width: var(--td-svg-w, 1em);
+  height: var(--td-svg-h, 1em);
+  overflow: hidden;
+  vertical-align: text-bottom;
+  color: transparent;
+  /* Push the source out of the box: it stays in the DOM for Muya. */
+  white-space: nowrap;
+  text-indent: 100%;
+  background: var(--td-svg) center / contain no-repeat;
+}
+
+/* ---- lists ------------------------------------------------------------------------ */
+
+/* Muya draws a disc at every depth. Nested bullets get a hollow circle at the
+ * second level and a filled square from the third, whatever lists they sit in. */
+.typodown :is(ul, ol) ul.mu-bullet-list {
+  list-style-type: circle;
+}
+.typodown :is(ul, ol) :is(ul, ol) ul.mu-bullet-list {
+  list-style-type: square;
+}
+
+/* ---- task lists ----------------------------------------------------------------- */
+
+/* Rounded squares rather than Muya's circles. */
+.typodown li.mu-task-list-item > :is(input[type="checkbox"], span.mu-task-list-checkbox)::before {
+  border-width: 1.5px;
+  border-radius: 4px;
+}
+
+/* ---- code, front matter, math and diagram blocks ------------------------------ */
+
+.typodown
+  :is(
+    .mu-code-block,
+    .mu-frontmatter,
+    .mu-html-container,
+    .mu-math-container,
+    .mu-diagram-container
+  ) {
+  margin-top: 0.5em;
+  color: var(--td-code-fg);
+  font-size: 85%;
+  font-family: var(--td-mono);
+  background: var(--td-code-block-bg);
+  border: 0;
+  border-radius: 6px;
+}
+/* Muya draws the fence (```, ---, $$) around the block being edited and tags
+ * it "fenced" / "indented": noise, the block is already visibly a block. */
+.typodown pre.mu-active::before,
+.typodown pre.mu-active::after,
+.typodown .mu-code-block.mu-active .mu-code::after {
+  content: none;
+}
+/* The language of the code block being edited: a small pill sitting on the
+ * top edge of the block. Typing in it opens Muya's language list. */
+.typodown .mu-code-block.mu-active .mu-language-input {
+  top: 0;
+  left: 0.75em;
+  min-width: 0;
+  padding: 0 0.7em;
+  transform: translateY(-50%);
+  color: var(--td-muted);
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.7;
   background: var(--td-bg);
   border: 1px solid var(--td-border);
-  border-radius: 6px;
-  padding: 1px 6px;
-  width: 7em;
-  outline: none;
+  border-radius: 999px;
 }
-.typodown .cm-td-lang-input:focus {
-  color: var(--td-fg);
-  border-color: var(--td-link);
-}
-
-.typodown .cm-td-copy-wrap {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-}
-.typodown .cm-td-copy {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--td-muted);
-  background: color-mix(in srgb, var(--td-code-block-bg) 72%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  border: 1px solid var(--td-border-muted);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.typodown .cm-td-copy:hover {
-  color: var(--td-fg);
-  background: color-mix(in srgb, var(--td-bg) 82%, transparent);
-}
-.typodown .cm-td-copy:focus-visible {
-  outline: 2px solid var(--td-link);
-  outline-offset: 2px;
-}
-.typodown .cm-td-copy svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.typodown .cm-td-copy-success {
-  color: var(--td-success, #1a7f37);
-}
-
-.typodown .cm-td-mermaid {
-  position: relative;
-}
-.typodown .cm-td-mermaid > .cm-td-copy {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
-}
-
-.typodown .cm-td-tok-keyword {
-  color: var(--syn-keyword);
-}
-.typodown .cm-td-tok-string {
-  color: var(--syn-string);
-}
-.typodown .cm-td-tok-comment {
-  color: var(--syn-comment);
+/* No language yet: a short prompt instead of Muya's long one. */
+.typodown .mu-code-block.mu-active .mu-language-input:empty::after {
+  content: "language";
+  color: var(--td-faint);
   font-style: italic;
 }
-.typodown .cm-td-tok-number {
-  color: var(--syn-number);
+
+/* Copy button of a code block: its icon gives way to a check mark for a
+ * moment after a click (`td-copied`, set by the editor). */
+.typodown .mu-code-copy i.icon,
+.typodown .mu-code-copy::after {
+  transition:
+    opacity 0.15s ease,
+    scale 0.15s ease;
 }
-.typodown .cm-td-tok-boolean {
-  color: var(--syn-boolean);
+.typodown .mu-code-copy::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  opacity: 0;
+  scale: 0.5;
+  background: var(--td-tip);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>')
+    center / contain no-repeat;
 }
-.typodown .cm-td-tok-function {
-  color: var(--syn-function);
+.typodown .mu-code-copy.td-copied {
+  opacity: 1 !important;
 }
-.typodown .cm-td-tok-variable {
-  color: var(--syn-variable);
+.typodown .mu-code-copy.td-copied i.icon {
+  opacity: 0;
+  scale: 0.5;
 }
-.typodown .cm-td-tok-tag {
-  color: var(--syn-tag);
+.typodown .mu-code-copy.td-copied::after {
+  opacity: 1;
+  scale: 1;
 }
-.typodown .cm-td-tok-attr {
-  color: var(--syn-attr);
+
+/* Syntax highlighting (Prism tokens) follows the theme. */
+.typodown .token:is(.comment, .prolog, .doctype, .cdata) {
+  color: var(--syn-comment);
 }
-.typodown .cm-td-tok-property {
+.typodown .token.punctuation {
+  color: var(--td-muted);
+}
+.typodown .token:is(.property, .constant, .symbol) {
   color: var(--syn-property);
 }
-.typodown .cm-td-tok-iri {
-  color: var(--syn-iri);
-  text-decoration: underline;
+.typodown .token.tag {
+  color: var(--syn-tag);
 }
-.typodown .cm-td-tok-prefixed {
-  color: var(--syn-prefixed);
+.typodown .token:is(.boolean, .number) {
+  color: var(--syn-number);
 }
-.typodown .cm-td-tok-operator,
-.typodown .cm-td-tok-punctuation {
-  color: var(--td-muted);
+.typodown .token:is(.selector, .attr-name, .builtin) {
+  color: var(--syn-attr);
 }
-
-/* ---- blockquotes and alerts --------------------------------------------- */
-
-.typodown .cm-td-quote {
-  --td-quote-depth: 1;
-  --td-quote-outer-color: var(--td-alert-color, var(--td-border));
-  /* Compose one independent stripe per quote level. The first layer preserves
-   * an outer alert's colour; the repeating layer supplies every nested quote
-   * stripe without replacing or interrupting its parent. */
-  background-color: transparent;
-  background-image:
-    linear-gradient(to right, var(--td-quote-outer-color) 0 0.25em, transparent 0.25em),
-    repeating-linear-gradient(to right, var(--td-border) 0 0.25em, transparent 0.25em 1em);
-  background-repeat: no-repeat;
-  background-size: calc(var(--td-quote-depth) * 1em) 100%;
-  padding-left: calc(var(--td-quote-depth) * 1em);
-  color: var(--td-muted);
+.typodown .token:is(.string, .char, .attr-value, .regex),
+.typodown :is(.language-css, .style) .token.string {
+  color: var(--syn-string);
 }
-/* Paragraph separators become a transparent top border on the following line.
- * Continue the quote gutter through that border so directive and quote accents
- * do not break at an empty Markdown line. Fenced code owns its gutter below. */
-.typodown .cm-line.cm-td-directive-content.cm-td-para-gap:not(.cm-td-code) {
-  position: relative;
+.typodown .token:is(.operator, .entity, .url) {
+  color: var(--td-code-fg);
 }
-.typodown .cm-line.cm-td-directive-content.cm-td-para-gap:not(.cm-td-code)::before {
-  content: "";
-  position: absolute;
-  top: -0.7em;
-  bottom: 0;
-  left: 0;
-  width: 0.25em;
-  background: var(--td-alert-color, var(--td-border));
+.typodown .token:is(.atrule, .keyword, .important) {
+  color: var(--syn-keyword);
 }
-/* A fenced code block inside a blockquote / alert keeps both the quote accent
- * and the code block edges on their shared line box.
- *
- * The indent is one quote em per level, but `1em` on a code line is the 0.9
- * code size while the quote paragraphs above and below indent by their own
- * full-size em -- dividing the scale back out keeps every level of the gutter
- * on one vertical line instead of stepping ~1.6px left per level. */
-.typodown .cm-line.cm-td-quote.cm-td-code {
-  background-color: var(--td-code-block-bg);
-  background-image: none;
-  background-clip: padding-box;
-  margin-left: calc(var(--td-quote-depth) * 1em / var(--cm-td-code-scale));
-  padding-left: 16px;
-  position: relative;
-  box-shadow:
-    inset 1px 0 0 var(--td-border-muted),
-    inset -1px 0 0 var(--td-border-muted),
-    var(--cm-td-code-top),
-    var(--cm-td-code-bottom);
+.typodown .token:is(.function, .class-name) {
+  color: var(--syn-function);
 }
-/* The gutter starts at the top of the *border* box, not the padding box: the
- * first line of the block carries the paragraph gap as a transparent
- * `border-top`, and stopping at the padding box left that gap unstriped, so the
- * quote / alert line broke between the paragraph above and the code block.
- * `--cm-td-code-gap` is 0 on every line but the first.
- *
- * The stripes themselves are drawn at the paragraphs' em (the same correction
- * the line's `margin-left` makes), applied here as a `font-size` so every
- * length below -- offset, width and both gradients -- picks it up. */
-.typodown .cm-line.cm-td-quote.cm-td-code::before {
-  content: "";
-  position: absolute;
-  font-size: calc(1em / var(--cm-td-code-scale));
-  top: calc(-1 * var(--cm-td-code-gap, 0px));
-  bottom: 0;
-  left: calc(-1 * var(--td-quote-depth) * 1em);
-  width: calc(var(--td-quote-depth) * 1em);
-  background-image:
-    linear-gradient(to right, var(--td-quote-outer-color) 0 0.25em, transparent 0.25em),
-    repeating-linear-gradient(to right, var(--td-border) 0 0.25em, transparent 0.25em 1em);
+.typodown .token.variable {
+  color: var(--syn-variable);
 }
-/* An empty `>` line (paragraph separator inside a blockquote) collapses so it
- * doesn't take up vertical space, matching how blank paragraph separators are
- * hidden. Stays visible when the caret is on it so it can be edited. */
-.typodown .cm-line.cm-td-quote-empty {
-  display: none;
-}
-.typodown .cm-line.cm-td-directive-close {
-  display: none;
-}
-.typodown .cm-td-alert {
-  color: var(--td-fg);
-  background-color: transparent;
-}
-.typodown .cm-line:has(.cm-td-alert-title) {
-  padding-left: 1em;
-  color: var(--td-fg);
-}
-.typodown .cm-td-alert-note,
-.typodown .cm-line:has(.cm-td-alert-note) {
-  --td-alert-color: var(--td-note);
-}
-.typodown .cm-td-alert-tip,
-.typodown .cm-line:has(.cm-td-alert-tip) {
-  --td-alert-color: var(--td-tip);
-}
-.typodown .cm-td-alert-important,
-.typodown .cm-line:has(.cm-td-alert-important) {
-  --td-alert-color: var(--td-important);
-}
-.typodown .cm-td-alert-warning,
-.typodown .cm-line:has(.cm-td-alert-warning) {
-  --td-alert-color: var(--td-warning);
-}
-.typodown .cm-td-alert-caution,
-.typodown .cm-line:has(.cm-td-alert-caution) {
-  --td-alert-color: var(--td-caution);
-}
-.typodown .cm-td-alert-title {
-  display: inline-flex;
-  align-items: center;
-  font-weight: 600;
-  color: var(--td-alert-color);
-  user-select: none;
-}
-.typodown .cm-td-alert-title::before {
-  content: "";
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-right: 8px;
-  background-color: var(--td-alert-color);
-  mask: var(--td-alert-icon) center / contain no-repeat;
-  -webkit-mask: var(--td-alert-icon) center / contain no-repeat;
-}
-.typodown .cm-td-alert-title::after {
-  content: attr(data-label);
-}
-.typodown .cm-td-alert-note {
-  --td-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z'/%3E%3C/svg%3E");
-}
-.typodown .cm-td-alert-tip {
-  --td-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5c-2.363 0-4 1.69-4 3.75 0 .984.424 1.625.984 2.304l.214.253c.223.264.47.556.673.848.284.411.537.896.621 1.49a.75.75 0 0 1-1.484.211c-.04-.282-.163-.547-.37-.847a8.456 8.456 0 0 0-.542-.68c-.084-.1-.173-.205-.268-.32C3.201 7.75 2.5 6.766 2.5 5.25 2.5 2.31 4.863 0 8 0s5.5 2.31 5.5 5.25c0 1.516-.701 2.5-1.328 3.259-.095.115-.184.22-.268.319-.207.245-.383.453-.541.681-.208.3-.33.565-.37.847a.751.751 0 0 1-1.485-.212c.084-.593.337-1.078.621-1.489.203-.292.45-.584.673-.848.075-.088.147-.173.213-.253.561-.679.985-1.32.985-2.304 0-2.06-1.637-3.75-4-3.75ZM5.75 12h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM6 15.25a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5a.75.75 0 0 1-.75-.75Z'/%3E%3C/svg%3E");
-}
-.typodown .cm-td-alert-important {
-  --td-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v9.5A1.75 1.75 0 0 1 14.25 13H8.06l-2.573 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25Zm7 2.25v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM8 8a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z'/%3E%3C/svg%3E");
-}
-.typodown .cm-td-alert-warning {
-  --td-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'/%3E%3C/svg%3E");
-}
-.typodown .cm-td-alert-caution {
-  --td-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z'/%3E%3C/svg%3E");
+.typodown .token:is(.inserted, .deleted) {
+  background: none;
 }
 
-/* ---- lists -------------------------------------------------------------- */
+/* ---- tables --------------------------------------------------------------------- */
 
-/* Unordered and ordered markers share a fixed gutter, so `- item` and
- * `1. item` start their text at the same position. The source's own space after
- * the marker remains editable. */
-.typodown .cm-td-list-marker {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25em;
-  vertical-align: middle;
-}
-.typodown .cm-td-bullet-shape {
-  box-sizing: border-box;
-  display: block;
-  width: 0.4em;
-  height: 0.4em;
-  flex: none;
-  color: var(--td-fg);
-}
-.typodown .cm-td-bullet-0 {
-  border-radius: 50%;
-  background: currentColor;
-}
-.typodown .cm-td-bullet-1 {
-  border-radius: 50%;
-  border: 0.09em solid currentColor;
-}
-.typodown .cm-td-bullet-2 {
-  background: currentColor;
-}
-.typodown .cm-td-list-mark {
-  justify-content: flex-end;
-  color: var(--td-muted);
-  white-space: nowrap;
-}
-.typodown .cm-td-task-box {
-  margin: 0 0.15em 0 0;
-  vertical-align: middle;
-}
-
-/* ---- horizontal rule ---------------------------------------------------- */
-
-.typodown .cm-td-hr {
-  display: inline-block;
-  width: 100%;
-  vertical-align: middle;
-  border-top: 2px solid var(--td-border);
-}
-
-/* ---- images ------------------------------------------------------------- */
-
-.typodown .cm-td-image {
-  max-width: 100%;
-  max-height: 8em;
-  vertical-align: middle;
-}
-/* When shown next to the raw markdown (caret on the image), separate the preview
- * from the source text. */
-.typodown .cm-td-mark + .cm-td-image {
-  margin-left: 0.6em;
-}
-
-/* ---- tables ------------------------------------------------------------- */
-
-.typodown .cm-td-table-wrap {
-  position: relative;
-  overflow-x: auto;
-  /* The table is a block widget, so line-level paragraph gaps don't reach it;
-   * give it its own vertical breathing room (padding is inside the widget box,
-   * which CodeMirror measures, so it doesn't drift coordinates). */
-  padding: 0;
-}
-.typodown .cm-td-table {
-  border-collapse: collapse;
-}
-.typodown .cm-td-table th,
-.typodown .cm-td-table td {
-  border: 1px solid var(--td-border);
-  padding: 0 13px;
-  /* Cells are contentEditable plaintext; keep the caret inside the cell and
-   * let typing flow naturally without the editor's monospace/line-height. */
-  outline: none;
-  cursor: text;
-}
-.typodown .cm-td-table th {
+/* Muya has no <th>: the header is the first row of plain cells. */
+.typodown .mu-table-inner tr:first-child td {
   font-weight: 600;
   background: var(--td-table-header-bg);
 }
-.typodown .cm-td-table tbody tr:nth-child(even) {
+.typodown .mu-table-inner tr:nth-child(odd):not(:first-child) td {
   background: var(--td-table-alt-bg);
 }
-/* Cell markdown is rendered as plain HTML (`<code>`, `<a>`, ...), so mirror the
- * editor's inline decorations here to keep it consistent inside and outside
- * tables. */
-.typodown .cm-td-table td code,
-.typodown .cm-td-table th code {
-  font-family: var(--td-mono);
-  font-size: 0.9em;
-  /* Explicit colour so VS Code's webview default `code { color }` (a gold/brown
-   * in light themes) doesn't leak into cell code spans. */
-  color: var(--td-code-fg);
-  background: var(--td-code-bg);
-  border-radius: 6px;
-  padding: 0.2em 0.4em;
-}
-.typodown .cm-td-table td a,
-.typodown .cm-td-table th a {
-  color: var(--td-link);
-}
-/* The "..." actions button, pinned to the table's bottom-right corner. */
-.typodown .cm-td-table-menu-btn {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid var(--td-border);
-  border-radius: 3px;
-  background: var(--td-bg, #fff);
-  color: var(--td-text-muted, #57606a);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.typodown .cm-td-table-menu-btn svg {
-  fill: currentColor;
-}
-.typodown .cm-td-table-wrap:hover .cm-td-table-menu-btn,
-.typodown .cm-td-table-menu-btn:focus-visible {
-  opacity: 1;
-}
-.typodown .cm-td-table-menu-btn:hover {
-  background: var(--td-table-header-bg);
-}
 
-/* The actions dropdown, rendered on document.body so it isn't clipped. */
-.cm-td-table-menu {
-  z-index: 1000;
-  min-width: 120px;
-  padding: 4px;
-  border: 1px solid var(--td-border, #d0d7de);
-  border-radius: 6px;
-  background: var(--td-bg, #fff);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  font: inherit;
+/* ---- Muya floating tools (table bars, pickers, image tools) ----------------- */
+
+/* Muya tints its PNG icons by clipping a shifted drop-shadow with
+ * `overflow: auto`, which draws scrollbars over the icon wherever scrollbars
+ * are not overlaid. Clipping is all that is needed. */
+.typodown i.icon,
+.typodown-float i.icon {
+  overflow: hidden !important;
 }
-.cm-td-table-menu-item {
-  display: block;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--td-text, #1f2328);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-.cm-td-table-menu-item:hover {
-  background: var(--td-table-header-bg, #f6f8fa);
+.typodown-float {
+  font-family: var(--td-font);
+  color: var(--editor-color);
 }
 
 /* ---- floating formatting toolbar ---------------------------------------- */
 
-.cm-td-toolbar-anchor {
+.td-toolbar-anchor {
   position: sticky;
   top: 8px;
   height: 0;
@@ -1051,7 +699,7 @@
   box-sizing: border-box;
   padding-right: var(--td-outline-reserved, 0px);
 }
-.cm-td-toolbar {
+.td-toolbar {
   position: relative;
   width: max-content;
   margin: 0 auto;
@@ -1071,10 +719,10 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.cm-td-toolbar::-webkit-scrollbar {
+.td-toolbar::-webkit-scrollbar {
   display: none;
 }
-.cm-td-toolbar-btn {
+.td-toolbar-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1088,16 +736,16 @@
   color: var(--td-muted, #59636e);
   cursor: pointer;
 }
-.cm-td-toolbar-btn:hover:not(:disabled) {
+.td-toolbar-btn:hover:not(:disabled) {
   background: var(--td-table-header-bg, #f6f8fa);
   color: var(--td-fg, #1f2328);
 }
-.cm-td-toolbar-btn:disabled {
+.td-toolbar-btn:disabled {
   opacity: 0.4;
   cursor: default;
 }
 /* Mode toggles (raw Markdown) read as pressed while the mode is on. */
-.cm-td-toolbar-btn[aria-pressed="true"] {
+.td-toolbar-btn[aria-pressed="true"] {
   background: var(--td-code-bg);
   color: var(--td-link, #0969da);
 }
@@ -1105,7 +753,7 @@
 /* Tooltips are ours rather than the native `title`, which never shows in some
  * hosts (a VS Code webview) and would be clipped by the bar's own horizontal
  * scrolling. Parked in the zero-height anchor, positioned by toolbar.ts. */
-.cm-td-toolbar-tip {
+.td-toolbar-tip {
   position: absolute;
   z-index: 1;
   padding: 3px 7px;
@@ -1118,14 +766,14 @@
   pointer-events: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
-.cm-td-toolbar-sep {
+.td-toolbar-sep {
   flex-shrink: 0;
   width: 1px;
   height: 18px;
   margin: 0 3px;
   background: var(--td-border-muted, #d8dee4);
 }
-.cm-td-toolbar-show {
+.td-toolbar-show {
   position: absolute;
   top: 0;
   /* Keep the reveal control inside the editor because the wrapper clips
@@ -1147,7 +795,7 @@
   cursor: pointer;
   opacity: 0.75;
 }
-.cm-td-toolbar-show:hover {
+.td-toolbar-show:hover {
   opacity: 1;
   color: var(--td-fg, #1f2328);
 }
@@ -1157,7 +805,7 @@
 /* A floating rounded card. Fixed, with top / height / left set by outline.ts to
  * track the editor wrapper's visible rectangle (inset by a margin), so it stays
  * pinned to the viewport and follows scroll. */
-.cm-td-outline {
+.td-outline {
   position: fixed;
   z-index: 20;
   display: flex;
@@ -1171,7 +819,7 @@
 }
 /* Transparent tap-catcher shown only when the outline floats over the text on
  * narrow screens (phones / the Android app); a tap anywhere closes the panel. */
-.cm-td-outline-backdrop {
+.td-outline-backdrop {
   position: fixed;
   inset: 0;
   z-index: 19;
@@ -1179,18 +827,18 @@
 /* Floating over text on a narrow screen: a stronger shadow so the card reads as
  * a popover rather than blending into the prose it covers. */
 @media (max-width: 767px) {
-  .cm-td-outline {
+  .td-outline {
     max-width: calc(100vw - 24px);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
   }
 }
-.cm-td-outline-list {
+.td-outline-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 10px 6px 16px;
 }
-.cm-td-outline-item {
+.td-outline-item {
   display: block;
   width: 100%;
   padding: 4px 8px;
@@ -1207,15 +855,15 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.cm-td-outline-item:hover {
+.td-outline-item:hover {
   background: var(--td-table-header-bg, #f6f8fa);
   color: var(--td-fg, #1f2328);
 }
-.cm-td-outline-item-strong {
+.td-outline-item-strong {
   font-weight: 500;
   color: var(--td-fg, #1f2328);
 }
-.cm-td-outline-empty {
+.td-outline-empty {
   padding: 32px 16px;
   text-align: center;
   font-size: 0.78rem;
@@ -1227,7 +875,7 @@
 /* Zero-height sticky anchor: keeps the panel pinned to the top of the visible
  * editor while the page (demo / VS Code webview) or the editor's scroller
  * (desktop app) scrolls -- mirrors the toolbar anchor. */
-.typodown .cm-td-search-anchor {
+.typodown .td-search-anchor {
   position: sticky;
   top: 8px;
   height: 0;
@@ -1236,7 +884,7 @@
 /* Floating card pinned to the editor's top-right. When the outline reserves
  * room on the right (see outline.ts) it shifts left by the same amount so it
  * never sits under the outline card. */
-.typodown .cm-td-search {
+.typodown .td-search {
   position: absolute;
   top: 0;
   right: calc(var(--td-outline-reserved, 0px) + 12px);
@@ -1253,12 +901,12 @@
   backdrop-filter: blur(20px) saturate(1.3);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 }
-.typodown .cm-td-search-row {
+.typodown .td-search-row {
   display: flex;
   align-items: center;
   gap: 2px;
 }
-.typodown .cm-td-search-input {
+.typodown .td-search-input {
   width: 12rem;
   max-width: 50vw;
   padding: 4px 8px;
@@ -1269,15 +917,15 @@
   font: inherit;
   font-size: 0.85rem;
 }
-.typodown .cm-td-search-input:focus {
+.typodown .td-search-input:focus {
   outline: none;
   border-color: var(--td-link, #0969da);
 }
-.typodown .cm-td-search-replace-row .cm-td-search-input {
+.typodown .td-search-replace-row .td-search-input {
   /* Line the replace input up under the query input, past the expand arrow. */
   margin-left: 26px;
 }
-.typodown .cm-td-search-count {
+.typodown .td-search-count {
   min-width: 3.2em;
   padding: 0 2px;
   font-size: 0.72rem;
@@ -1285,7 +933,7 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.typodown .cm-td-search-btn {
+.typodown .td-search-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1299,15 +947,15 @@
   color: var(--td-muted, #59636e);
   cursor: pointer;
 }
-.typodown .cm-td-search-btn:hover {
+.typodown .td-search-btn:hover {
   background: var(--td-table-header-bg, #f6f8fa);
   color: var(--td-fg, #1f2328);
 }
-.typodown .cm-td-search-btn[aria-pressed="true"] {
+.typodown .td-search-btn[aria-pressed="true"] {
   background: var(--td-table-header-bg, #f6f8fa);
   color: var(--td-fg, #1f2328);
 }
-.typodown .cm-td-search-case {
+.typodown .td-search-case {
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -1315,196 +963,10 @@
 /* Narrow screens: centre the panel at the top instead of hugging the right
  * edge (where a phone keyboard / thumb reach makes it awkward). */
 @media (max-width: 767px) {
-  .typodown .cm-td-search {
+  .typodown .td-search {
     right: auto;
     left: 50%;
     transform: translateX(-50%);
     max-width: calc(100vw - 24px);
   }
-}
-
-/* Match highlights from @codemirror/search, themed to the GitHub palette. */
-.typodown .cm-searchMatch {
-  background: color-mix(in srgb, var(--td-warning, #9a6700) 30%, transparent);
-  border-radius: 2px;
-}
-.typodown .cm-searchMatch-selected {
-  background: color-mix(in srgb, var(--td-warning, #9a6700) 60%, transparent);
-}
-
-/* ---- insert-table dialog ------------------------------------------------ */
-
-.cm-td-insert-table-dialog {
-  z-index: 1000;
-  padding: 12px;
-  border: 1px solid var(--td-border, #d0d7de);
-  border-radius: 8px;
-  background: var(--td-bg, #fff);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  font-family: var(--td-font, sans-serif);
-  font-size: 0.9rem;
-  color: var(--td-fg, #1f2328);
-}
-.cm-td-insert-table-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.cm-td-insert-table-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.cm-td-insert-table-field-label {
-  flex: 0 0 64px;
-  color: var(--td-muted, #59636e);
-}
-.cm-td-insert-table-input {
-  width: 72px;
-  padding: 4px 6px;
-  border: 1px solid var(--td-border, #d0d7de);
-  border-radius: 4px;
-  background: var(--td-bg, #fff);
-  color: var(--td-fg, #1f2328);
-  font: inherit;
-}
-.cm-td-insert-table-input:focus {
-  outline: 2px solid var(--td-link, #0969da);
-  outline-offset: -1px;
-}
-.cm-td-insert-table-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 12px;
-}
-.cm-td-insert-table-btn {
-  padding: 5px 12px;
-  border: 1px solid var(--td-border, #d0d7de);
-  border-radius: 4px;
-  background: var(--td-bg, #fff);
-  color: var(--td-fg, #1f2328);
-  font: inherit;
-  cursor: pointer;
-}
-.cm-td-insert-table-btn:hover {
-  background: var(--td-table-header-bg, #f6f8fa);
-}
-.cm-td-insert-table-confirm {
-  border-color: var(--td-link, #0969da);
-  background: var(--td-link, #0969da);
-  color: #fff;
-}
-.cm-td-insert-table-confirm:hover {
-  background: var(--td-link, #0969da);
-  filter: brightness(0.95);
-}
-
-/* ---- mermaid diagrams ---------------------------------------------------- */
-
-.typodown .cm-td-mermaid {
-  display: flex;
-  justify-content: center;
-  overflow-x: auto;
-  padding: 0.4em 0;
-}
-.typodown .cm-td-mermaid-diagram {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  min-width: 0;
-}
-.typodown .cm-td-mermaid svg {
-  max-width: 100%;
-}
-.typodown .cm-td-mermaid-error {
-  font-family: var(--td-mono);
-  font-size: 0.85em;
-  color: var(--td-caution);
-  white-space: pre-wrap;
-}
-
-/* ---- LaTeX maths (KaTeX) ------------------------------------------------- */
-
-.typodown .cm-td-math-block {
-  display: flex;
-  justify-content: center;
-  overflow-x: auto;
-  padding: 0.4em 0;
-}
-.typodown .cm-td-math-block .katex-display {
-  margin: 0;
-}
-.typodown .cm-td-math-error {
-  font-family: var(--td-mono);
-  font-size: 0.85em;
-  color: var(--td-caution);
-  white-space: pre-wrap;
-}
-
-/* ---- raw HTML ----------------------------------------------------------- */
-
-.typodown .cm-td-html {
-  white-space: normal;
-}
-/* A block of raw HTML can hold something that does not wrap (a `<pre>`, a wide
- * table); scroll it inside the widget rather than letting it stick out of the
- * text column. Inline HTML uses a `<span>` with the same class, where overflow
- * has no effect anyway. */
-.typodown div.cm-td-html {
-  overflow-x: auto;
-}
-.typodown .cm-td-html-raw {
-  font-family: var(--td-mono);
-  font-size: 0.9em;
-  color: var(--td-faint);
-}
-.typodown .cm-td-comment {
-  color: var(--td-faint);
-  opacity: 0.65;
-}
-.typodown .cm-td-html img {
-  max-width: 100%;
-}
-.typodown .cm-td-html kbd,
-.typodown .cm-td-kbd {
-  display: inline-block;
-  font-family: var(--td-mono);
-  font-size: 0.85em;
-  line-height: 1.2;
-  padding: 0.15em 0.5em;
-  min-width: 1em;
-  text-align: center;
-  color: var(--td-fg);
-  background: var(--td-block-bg);
-  border: 1px solid var(--td-border);
-  border-radius: 6px;
-  box-shadow:
-    0 1px 0 var(--td-border),
-    inset 0 -1px 0 var(--td-border-muted);
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-/* ---- autocomplete popup ------------------------------------------------- */
-
-.typodown .cm-tooltip.cm-tooltip-autocomplete {
-  background: var(--td-bg);
-  border: 1px solid var(--td-border);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
-}
-.typodown .cm-tooltip-autocomplete > ul {
-  font-family: var(--td-font);
-  font-size: 0.85rem;
-  max-height: 220px;
-}
-.typodown .cm-tooltip-autocomplete > ul > li {
-  padding: 4px 8px;
-  color: var(--td-fg);
-}
-.typodown .cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--td-selection);
-  color: var(--td-fg);
 }

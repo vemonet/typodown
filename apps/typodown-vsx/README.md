@@ -1,17 +1,20 @@
 # Typodown
 
-An open source markdown editor inspired by [Typora](https://typora.io), inside VSCode.
+An open source markdown editor inside VSCode, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://www.marktext.cc) editor engine.
 
 Typodown renders markdown inline as you type, so there is no split preview to keep in sync. Put your caret on a heading, **bold term**, [link](/) or `code span` and the raw markdown shows up for that construct only.
+
+MarkText only exists as a desktop app: this extension brings the same editor to VSCode, with some improvements and a GitHub-like style.
 
 **[⚡️ Live demo →](https://typodown.app)**
 
 ## Features
 
 - Edit the rendered markdown directly, with the raw syntax revealed under the cursor.
-- GitHub Flavored Markdown: GFM alerts (`> [!NOTE]`), checkbox lists, editable tables, images, links, YAML front matter and raw HTML.
+- GitHub Flavored Markdown: GFM alerts (`> [!NOTE]`), `:::tip` directive containers, checkbox lists, editable tables, footnotes, images, links, YAML front matter and raw HTML.
 - LaTeX maths with KaTeX (inline `$...$` and block `$$...$$`) and Mermaid diagrams.
 - The usual shortcuts: <kbd>Ctrl/⌘</kbd>+<kbd>B</kbd> bold, <kbd>Ctrl/⌘</kbd>+<kbd>I</kbd> italic, <kbd>Ctrl/⌘</kbd>+<kbd>K</kbd> link, <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> indent, <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> undo / redo.
+- A floating toolbar, a document outline, find and replace, and a raw markdown mode (<kbd>Ctrl/⌘</kbd>+<kbd>/</kbd>).
 - Follows your VSCode color theme by default, or pin it to a GitHub-like light or dark theme.
 - Built on the [`@vemonet/typodown`](https://www.npmjs.com/package/@vemonet/typodown) library.
 

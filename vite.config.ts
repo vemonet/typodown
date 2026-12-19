@@ -113,10 +113,6 @@ export default defineConfig({
         dependsOn: ["vsx:install", "app:apk"],
       },
 
-      benchmark: {
-        command: "node packages/typodown/tests/benchmark/run.mjs",
-      },
-
       // Upgrade dependencies in package.json
       upgrade: {
         command: "vp update --latest --recursive --workspace-root",

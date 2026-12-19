@@ -114,82 +114,71 @@ If you are fixing how markdown looks or behaves, it is almost certainly in
 
 ### The core idea
 
-There is no preview pane and no separate rendered document. The markdown text is
-the only source of truth, and nothing ever rewrites it in order to render it.
-CodeMirror 6 owns the caret, selection, history, clipboard and viewport
-virtualisation, and on top of that sits a decoration layer that makes the plain
-text look rendered.
+There is no preview pane and no separate rendered document: you edit the
+rendered markdown. The editor engine is [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya)
+(`@muyajs/core`, the MarkText editor). Muya parses markdown into a block tree,
+renders each block as editable DOM, owns the caret, selection, history and
+clipboard, and serializes the tree back to markdown.
 
-### The rendering pipeline
+MarkText only exists as a desktop app on Electron. Typodown reuses its engine
+to ship the same editor as a VSCode extension, an Android app, a PWA and a
+Tauri desktop app.
+
+The library is a wrapper around Muya. It:
+
+- decides which Muya plugins are loaded: the table tools, the image tools, the
+  language and emoji pickers, and not the button Muya shows beside each block;
+- restyles everything to a GitHub-like look in
+  [`theme.css`](packages/typodown/src/theme.css);
+- adds its own chrome: toolbar, outline, find and replace, raw markdown mode;
+- adds a few behaviours on top: GFM alerts and `:::` directive containers drawn
+  as callouts, the table tools shown for the cell holding the caret, select all
+  scoped to the code block first, floating tools kept inside the editor, inline SVG drawn as an image.
 
 ```mermaid
 flowchart TD
     md["Markdown text"]
-    parse(["typodownMarkdown()<br/>CommonMark + GFM + math"])
-    tree["Lezer syntax tree<br/>reparsed incrementally"]
-    lp(["live-preview.ts<br/>walks the tree"])
-    decos["DecorationSet"]
-    cm(["CodeMirror<br/>applies them over the unchanged text"])
-    seen["What you see"]
+    muya(["Muya<br/>parse, render, edit"])
+    dom["Editable DOM<br/>.mu-editor"]
+    wrap(["Typodown<br/>theme, toolbar, outline, search"])
+    out["getValue() / onChange"]
 
-    md --> parse --> tree --> lp --> decos --> cm --> seen
+    md --> muya --> dom
+    wrap --> dom
+    muya --> out
 ```
 
-Rectangles are data, rounded boxes are the code that transforms it.
+Things that are easy to trip over:
 
-Most of that layer is in
-[`live-preview.ts`](packages/typodown/src/live-preview.ts), the biggest file in
-the repo. It emits three kinds of decoration:
-
-- `mark`: style a construct in place (heading sizes, bold, inline code, links).
-- `replace`: hide the syntax marks (`**`, `#`, backticks, the `](url)` half of a
-  link) so only the content shows.
-- `widget`: swap a whole construct for real DOM. Checkboxes, bullets, images,
-  horizontal rules, tables, highlighted code blocks with a copy button, Mermaid
-  diagrams, KaTeX maths, and sanitized raw HTML are all widgets.
-
-Revealing the syntax under the caret is not a mode or a state machine: every
-decorator asks whether the selection overlaps the range it is about to hide, and
-skips hiding when it does.
-
-`livePreview()` returns two decoration sources, and the difference matters:
-
-- `inlinePlugin` is a `ViewPlugin`. It only rebuilds over `view.visibleRanges`,
-  so its cost is bounded by the viewport rather than the document. It handles
-  everything inline.
-- `blockField` is a `StateField`, and it scans the whole document. It has to be a
-  state field because multi-line replacements (a rendered table, an HTML block)
-  change block layout, and CodeMirror only accepts layout-affecting decorations
-  from state, not from a view plugin.
-
-That whole-document scan is why `blockField` is full of fast paths, and why it is
-worth being careful when editing it: a change that looks harmless can turn every
-keystroke into a full-document rebuild. It skips work when an edit is a simple
-inline one (mapping the existing decorations instead of rebuilding), and on caret
-moves it compares the tracked selection-sensitive ranges and bails out unless the
-caret actually crossed a widget boundary. Whole-document line scans for rarer
-features are gated behind a cheap substring check on the source.
-
-Last thing: the Lezer tree parses lazily, so on first load it is often incomplete
-and later transactions extend it. Both decoration sources track how far it has
-parsed and rebuild as it advances. If something only renders after you type a
-character, that is the mechanism to look at.
+- Muya applies edits to its document state one animation frame late, so
+  `muya.getMarkdown()` lags a keystroke by a frame, and nothing is flushed in a
+  hidden tab. `onChange` fires from Muya's `json-change` event, after the flush.
+- Muya serializes markdown in its own normalized style. `getValue()` returns the
+  host's markdown verbatim until the first user edit (`pristine` in `editor.ts`)
+  so opening a file never rewrites it.
+- Muya's floating tools are appended to `<body>`, outside the `.typodown`
+  wrapper. The editor tags them `typodown-float` and copies the theme variables
+  onto them.
+- Muya's stylesheet is global (`:root`, `html`, `body`). Overrides in
+  `theme.css` are scoped to `.typodown` and `.typodown-float`.
+- `@muyajs/core` is pinned to an exact version:
+  [`muya-fixes.ts`](packages/typodown/src/muya-fixes.ts) patches its inline
+  lexer at runtime. Re-check that file when bumping Muya.
 
 ### The rest of the library
 
-| File                                                 | Role                                                                                                                                     |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [`editor.ts`](packages/typodown/src/editor.ts)       | The `Typodown` class: assembles the CodeMirror extensions, keymap and commands. This is the public API surface.                          |
-| [`highlight.ts`](packages/typodown/src/highlight.ts) | Syntax highlighting for fenced code blocks and front matter, delegated to CodeMirror's own Lezer grammars.                               |
-| [`export.ts`](packages/typodown/src/export.ts)       | Markdown to standalone HTML (used by the app's export-to-HTML/PDF). Walks the same tree as the live preview but emits semantic HTML.     |
-| [`sanitize.ts`](packages/typodown/src/sanitize.ts)   | DOMPurify, applied at every raw-HTML sink. Markdown files are untrusted input, so skipping this is a stored-XSS hole.                    |
-| [`theme.css`](packages/typodown/src/theme.css)       | Every colour is a `--td-*` variable scoped to `.typodown[data-td-theme="..."]`. `setTheme()` does nothing but write that attribute.      |
-| `toolbar.ts`, `outline.ts`, `search.ts`, `menu.ts`   | The floating UI (formatting toolbar, heading outline, find/replace, table menus). Plain DOM, no framework, themed by the same variables. |
-| `math.ts`, `emoji.ts`, `clipboard.ts`, `prefs.ts`    | KaTeX blocks, `:emoji:` completion, HTML-to-markdown paste, and localStorage-backed UI preferences.                                      |
+| File                                                     | Role                                                                                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [`editor.ts`](packages/typodown/src/editor.ts)           | The `Typodown` class: mounts Muya, wires the shortcuts, themes, raw mode and the chrome. This is the public API surface.       |
+| [`muya-fixes.ts`](packages/typodown/src/muya-fixes.ts)   | Runtime patches of the pinned Muya release: link parsing fix, inline SVG rendering.                                            |
+| [`table-tools.ts`](packages/typodown/src/table-tools.ts) | Keeps Muya's table column toolbar and row handle on the cell holding the caret.                                                |
+| [`export.ts`](packages/typodown/src/export.ts)           | Markdown to standalone HTML (used by the app's export-to-HTML/PDF), through Muya's static renderer (sanitized with DOMPurify). |
+| [`theme.css`](packages/typodown/src/theme.css)           | Every colour is a `--td-*` variable scoped to `.typodown[data-td-theme="..."]`, mapped onto Muya's own variables.              |
+| `toolbar.ts`, `outline.ts`, `search.ts`                  | The floating UI (formatting toolbar, heading outline, find/replace). Plain DOM, no framework, themed by the same variables.    |
+| `prefs.ts`                                               | localStorage-backed UI preferences.                                                                                            |
 
-Raw mode (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>/</kbd>) shows how cleanly the layers
-separate: it swaps the live-preview extension out of a CodeMirror `Compartment`
-for plain syntax highlighting. Same text, same parser, no decorations.
+Raw mode (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>/</kbd>) hides Muya and shows the
+markdown in a plain textarea; leaving it loads the text back into Muya.
 
 ### How the hosts embed it
 
@@ -197,8 +186,6 @@ Every host does the same thing: `createTypodown(element, options)`. A few option
 only exist because embedders differ in what the web platform gives them, and they
 are the usual source of "works on the website, broken in the app" bugs:
 
-- `getClipboardText` - VSCode webviews block `navigator.clipboard`, so the
-  extension reads it from the extension host instead.
 - `openLink` - `window.open` is a no-op in a Tauri webview; links have to go
   through the opener plugin to reach the system browser.
 - `resolveImageSrc` - a relative image path means nothing until you know which

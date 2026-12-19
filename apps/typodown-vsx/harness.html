@@ -16,6 +16,11 @@
       :root {
         --vscode-editor-background: #002b36;
         --vscode-editor-foreground: #839496;
+        --vscode-textBlockQuote-background: #000000;
+        --vscode-textPreformat-foreground: #d7ba7d;
+        --vscode-textPreformat-background: #000000;
+        --vscode-keybindingLabel-background: #000000;
+        --vscode-keybindingLabel-foreground: #d7ba7d;
         --vscode-scrollbarSlider-background: #2aa19899;
         --vscode-scrollbarSlider-hoverBackground: #2aa198cc;
         --vscode-scrollbarSlider-activeBackground: #2aa198;
@@ -30,6 +35,34 @@
           margin: 0;
           background-color: var(--vscode-editor-background);
           color: var(--vscode-editor-foreground);
+        }
+
+        code {
+          font-family: var(--monaco-monospace-font);
+          color: var(--vscode-textPreformat-foreground);
+          background-color: var(--vscode-textPreformat-background);
+          padding: 1px 3px;
+          border-radius: 4px;
+        }
+
+        pre code {
+          background-color: transparent;
+          padding: 0;
+        }
+
+        blockquote {
+          background: var(--vscode-textBlockQuote-background);
+          border-color: var(--vscode-textBlockQuote-border);
+        }
+
+        kbd {
+          background-color: var(--vscode-keybindingLabel-background);
+          color: var(--vscode-keybindingLabel-foreground);
+          border-style: solid;
+          border-width: 1px;
+          border-radius: 3px;
+          vertical-align: middle;
+          padding: 1px 3px;
         }
 
         ::-webkit-scrollbar {

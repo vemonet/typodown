@@ -2,7 +2,7 @@
   "name": "typodown",
   "displayName": "Typodown",
   "version": "0.0.5",
-  "description": "View and edit Markdown rendered inline, with the raw syntax revealed under the cursor. Inspired by Typora.",
+  "description": "View and edit Markdown rendered inline, with the raw syntax revealed under the cursor. Built on Muya, the MarkText editor engine.",
   "categories": [
     "Other"
   ],
@@ -113,11 +113,6 @@
           ],
           "default": "editor",
           "description": "Color theme for the Typodown markdown editor."
-        },
-        "typodown.joinSoftBreaks": {
-          "type": "boolean",
-          "default": true,
-          "description": "Render a paragraph that is hard-wrapped in the source as one flowing paragraph, joining its lines with a space (a single newline is a soft line break in Markdown). Turn off to keep every source line on its own visual line. A hard break (two trailing spaces) always breaks the line."
         },
         "typodown.tabSize": {
           "type": "number",

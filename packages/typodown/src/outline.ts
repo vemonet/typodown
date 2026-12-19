@@ -19,7 +19,6 @@
 // *over* the text as a lightweight popover: a transparent backdrop closes it on
 // any outside tap, and tapping a heading closes it too.
 
-import { EditorView } from "@codemirror/view";
 import { type Prefs } from "./prefs.ts";
 
 // Below this viewport width the outline floats over the text instead of
@@ -29,8 +28,8 @@ const FLOAT_QUERY = "(max-width: 767px)";
 export interface OutlineHeading {
   level: number;
   text: string;
-  /** 1-indexed document line where the heading sits. */
-  line: number;
+  /** The rendered heading element, scrolled into view when its entry is clicked. */
+  el: HTMLElement;
 }
 
 export interface OutlineHandle {
@@ -42,10 +41,13 @@ export interface OutlineHandle {
   destroy(): void;
 }
 
-/** Mount the outline panel inside the `.typodown` wrapper (collapsed). */
+/** Mount the outline panel inside the `.typodown` wrapper (collapsed).
+ * `scroller` is the element holding the document, `getHeadings` lists its
+ * current headings. */
 export function createOutline(
   wrapper: HTMLElement,
-  view: EditorView,
+  scroller: HTMLElement,
+  getHeadings: () => OutlineHeading[],
   prefs?: Prefs,
 ): OutlineHandle {
   let visible = false;
@@ -56,18 +58,18 @@ export function createOutline(
   const keepFocus = (e: Event): void => e.preventDefault();
 
   const panel = document.createElement("div");
-  panel.className = "cm-td-outline";
+  panel.className = "td-outline";
   panel.style.display = "none";
 
   const list = document.createElement("div");
-  list.className = "cm-td-outline-list";
+  list.className = "td-outline-list";
   panel.append(list);
 
   // Transparent full-screen catcher shown only in float mode: any tap outside
   // the panel closes it. It sits below the panel but above everything else, so
   // a tap anywhere (including the toolbar toggle) closes without a reopen race.
   const backdrop = document.createElement("div");
-  backdrop.className = "cm-td-outline-backdrop";
+  backdrop.className = "td-outline-backdrop";
   backdrop.style.display = "none";
   backdrop.addEventListener("click", () => setVisible(false));
 
@@ -103,8 +105,8 @@ export function createOutline(
     // (plus the same margin). On a wide screen the toolbar sits in the text
     // column and the card starts at the wrapper's visible top.
     const toolbarBottom = floating()
-      ? (wrapper.querySelector<HTMLElement>(".cm-td-toolbar-anchor")?.getBoundingClientRect()
-          .bottom ?? 0)
+      ? (wrapper.querySelector<HTMLElement>(".td-toolbar-anchor")?.getBoundingClientRect().bottom ??
+        0)
       : 0;
     const top = Math.max(toolbarBottom + MARGIN, Math.max(0, r.top) + MARGIN);
     const bottom = Math.min(window.innerHeight, r.bottom) - MARGIN;
@@ -116,12 +118,12 @@ export function createOutline(
     panel.style.left = `${panelLeft}px`;
 
     if (visible && !floating()) {
-      const scrollerRight = view.scrollDOM.getBoundingClientRect().right;
+      const scrollerRight = scroller.getBoundingClientRect().right;
       const reserved = `${Math.max(0, scrollerRight - panelLeft + MARGIN)}px`;
-      view.scrollDOM.style.paddingRight = reserved;
+      scroller.style.paddingRight = reserved;
       wrapper.style.setProperty("--td-outline-reserved", reserved);
     } else {
-      view.scrollDOM.style.paddingRight = "";
+      scroller.style.paddingRight = "";
       wrapper.style.removeProperty("--td-outline-reserved");
     }
   };
@@ -154,7 +156,7 @@ export function createOutline(
     } else {
       panel.style.display = "none";
       backdrop.style.display = "none";
-      view.scrollDOM.style.paddingRight = "";
+      scroller.style.paddingRight = "";
       wrapper.style.removeProperty("--td-outline-reserved");
       detach();
     }
@@ -162,11 +164,11 @@ export function createOutline(
 
   function render(): void {
     dirty = false;
-    const headings = parseOutline(view.state.doc.toString());
+    const headings = getHeadings();
     list.replaceChildren();
     if (headings.length === 0) {
       const empty = document.createElement("div");
-      empty.className = "cm-td-outline-empty";
+      empty.className = "td-outline-empty";
       empty.textContent = "No headings";
       list.appendChild(empty);
       return;
@@ -174,15 +176,15 @@ export function createOutline(
     for (const h of headings) {
       const item = document.createElement("button");
       item.type = "button";
-      item.className = "cm-td-outline-item";
-      if (h.level <= 2) item.classList.add("cm-td-outline-item-strong");
+      item.className = "td-outline-item";
+      if (h.level <= 2) item.classList.add("td-outline-item-strong");
       item.style.paddingLeft = `${(h.level - 1) * 12 + 8}px`;
       item.title = h.text;
       item.textContent = h.text;
       item.addEventListener("mousedown", keepFocus);
       item.addEventListener("click", (e) => {
         e.preventDefault();
-        scrollToLine(view, h.line);
+        h.el.scrollIntoView({ block: "start", behavior: "smooth" });
         // On a narrow screen the outline is a popover: jumping to a heading
         // dismisses it (like a table-of-contents drawer).
         if (floating()) setVisible(false);
@@ -209,108 +211,10 @@ export function createOutline(
     },
     destroy() {
       detach();
-      view.scrollDOM.style.paddingRight = "";
+      scroller.style.paddingRight = "";
       wrapper.style.removeProperty("--td-outline-reserved");
       backdrop.remove();
       panel.remove();
     },
   };
-}
-
-/** Scroll so the start of `line` (1-indexed) sits near the top of the visible
- * editor, without moving the caret. Clamps out-of-range lines to the first /
- * last line.
- *
- * Always go through CodeMirror's scroll effect. Calling `domAtPos` directly
- * for a distant line can return the nearest rendered DOM node while that line
- * is outside CodeMirror's virtual viewport, making the first click land at the
- * wrong place and only the second click succeed after the target is rendered. */
-export function scrollToLine(view: EditorView, line: number): void {
-  const doc = view.state.doc;
-  const n = Math.max(1, Math.min(line, doc.lines));
-  const pos = doc.line(n).from;
-  const scroller = view.scrollDOM;
-  const rect = scroller.getBoundingClientRect();
-  const visibleHeight =
-    scroller.scrollHeight > scroller.clientHeight + 1
-      ? scroller.clientHeight
-      : Math.max(0, Math.min(window.innerHeight, rect.bottom) - Math.max(0, rect.top));
-  view.dispatch({
-    effects: EditorView.scrollIntoView(pos, {
-      y: "start",
-      yMargin: Math.round(visibleHeight * 0.2),
-    }),
-  });
-}
-
-/** Parse markdown text into a flat list of headings.
- *
- * Recognises ATX (`# Heading`) and setext (`Heading\n===`) headings. Fenced
- * code blocks are skipped so a `#` inside them isn't mistaken for a heading, as
- * is a leading `---\n...\n---` front-matter block. */
-export function parseOutline(markdown: string): OutlineHeading[] {
-  const lines = markdown.split(/\r?\n/);
-  const headings: OutlineHeading[] = [];
-  /** The open fence's delimiter, or null outside a fenced block. */
-  let fence: { char: string; length: number } | null = null;
-  let inFrontMatter = false;
-  let frontMatterSeen = false;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const trimmed = line.trimStart();
-
-    // Front matter: `---` at the very start opens a block; the next `---` (or
-    // `...`) on its own line closes it.
-    if (i === 0 && trimmed === "---" && !frontMatterSeen) {
-      inFrontMatter = true;
-      frontMatterSeen = true;
-      continue;
-    }
-    if (inFrontMatter) {
-      if (trimmed === "---" || trimmed === "...") inFrontMatter = false;
-      continue;
-    }
-
-    // Fenced code blocks open on a line starting with ``` or ~~~, and close on
-    // a run of the *same character, at least as long*, with nothing after it
-    // (CommonMark). Anything shorter, of the other character, or carrying an
-    // info string is content -- which is what a markdown example nesting fences
-    // inside a wider fence looks like.
-    const fenceMatch = /^(`{3,}|~{3,})(.*)$/.exec(trimmed);
-    if (fenceMatch) {
-      const run = fenceMatch[1]!;
-      if (!fence) {
-        fence = { char: run[0]!, length: run.length };
-      } else if (
-        run[0] === fence.char &&
-        run.length >= fence.length &&
-        fenceMatch[2]!.trim() === ""
-      ) {
-        fence = null;
-      }
-      continue;
-    }
-    if (fence) continue;
-
-    const atx = /^(#{1,6})\s+(.*?)(?:\s+#+\s*)?$/.exec(trimmed);
-    if (atx) {
-      const text = atx[2]!.trim();
-      if (text) headings.push({ level: atx[1]!.length, text, line: i + 1 });
-      continue;
-    }
-
-    // Setext heading: a line of `=` or `-` under a non-blank text line.
-    const setext = /^([=-])\1*\s*$/.exec(trimmed);
-    if (setext && i > 0) {
-      const prev = lines[i - 1]!.trim();
-      if (prev && !/^(#{1,6}\s|>|---|\*\*\*|\+\+\+)/.test(prev)) {
-        const last = headings[headings.length - 1];
-        if (!last || last.line !== i) {
-          headings.push({ level: setext[1] === "=" ? 1 : 2, text: prev, line: i });
-        }
-      }
-    }
-  }
-  return headings;
 }

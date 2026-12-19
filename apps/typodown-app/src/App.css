@@ -140,38 +140,35 @@
 .typodown.typodown {
   height: 100%;
 }
-.typodown .cm-editor {
-  height: 100%;
-}
 
 /* Editor area. No reserved top band: the floating sidebar toggle and the
  * formatting toolbar float directly over the content (the toolbar's frosted
  * blur keeps text legible where it overlaps), so the prose starts right below
  * the title bar. Only a small top gap keeps the first line off the chrome. No
- * horizontal padding on the wrapper, so the CodeMirror scroller (and its
+ * horizontal padding on the wrapper, so the editor's scroller (and its
  * vertical scrollbar) reaches the window edge like the web demo; the text's
- * own side margin lives on .cm-content. */
+ * own side margin lives on .mu-editor. */
 .z-sidebar-inset .typodown {
   padding: 0.5rem 0 2rem;
 }
 /* Breathing room between the text column and the side panels: a comfortable
  * base, widened on large windows so prose doesn't run edge-to-edge. Scoped past
- * .typodown so it beats the library's own .cm-content padding regardless of the
+ * .typodown so it beats the library's own .mu-editor padding regardless of the
  * stylesheet load order.
  *
  * The column is also capped and centered: on a large window the prose gets
  * whitespace on both sides instead of stretching across the whole screen.
- * Below the cap it still fills the width, and because only .cm-content is
+ * Below the cap it still fills the width, and because only .mu-editor is
  * constrained (not the scroller) the vertical scrollbar stays glued to the
  * window edge. */
-.z-sidebar-inset .typodown .cm-content {
+.z-sidebar-inset .typodown :is(.mu-editor, .td-source) {
   max-width: 60rem;
   margin-inline: auto;
   padding-left: 1.75rem;
   padding-right: 1.75rem;
 }
 @media (min-width: 1024px) {
-  .z-sidebar-inset .typodown .cm-content {
+  .z-sidebar-inset .typodown :is(.mu-editor, .td-source) {
     padding-left: 3rem;
     padding-right: 3rem;
   }
@@ -179,7 +176,7 @@
 
 /* The app's file-explorer toggle floats at the editor's top-left corner, so
  * push the editor's own show-toolbar button right of it. */
-.typodown .cm-td-toolbar-show {
+.typodown .td-toolbar-show {
   left: 3rem;
 }
 
@@ -192,10 +189,10 @@
   }
 }
 
-/* In the app the wrapper has a fixed height (only the CodeMirror scroller
+/* In the app the wrapper has a fixed height (only the inner scroller
  * scrolls), so sticky positioning never engages; take the toolbar anchor out
  * of the flow and pin it inside the wrapper's 2.5rem top padding instead. */
-.z-sidebar-inset .typodown .cm-td-toolbar-anchor {
+.z-sidebar-inset .typodown .td-toolbar-anchor {
   position: absolute;
   top: 8px;
   left: 0;
