@@ -1,6 +1,6 @@
 # 🖋️ Typodown app
 
-An open source markdown editor for desktop (Linux, macOS, Windows) and Android, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://www.marktext.cc) editor engine.
+An open source markdown editor for desktop (Linux, macOS, Windows) and Android, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://marktext.me) editor engine.
 
 MarkText only exists as a desktop app on Electron: this app brings the same editor to Android too, and uses the lighter [Tauri](https://tauri.app) framework, which relies on the system webview instead of bundling Chromium.
 

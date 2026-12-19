@@ -9,7 +9,7 @@ Markdown renders where you type. Move your caret into a **bold term**, `code spa
 
 ## Why?
 
-[**MarkText**](https://www.marktext.cc) is a great open source markdown editor in the style of [Typora](https://typora.io): you edit the rendered document directly. It only exists as a desktop app though, built on Electron.
+[**MarkText**](https://marktext.me) is a great open source markdown editor in the style of [Typora](https://typora.io): you edit the rendered document directly. It only exists as a desktop app though, built on Electron.
 
 We wanted the same editor as a VSCode extension, an Android app, a web app (PWA), and a desktop app on the lighter [Tauri](https://tauri.app) framework.
 

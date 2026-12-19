@@ -1,6 +1,6 @@
 # Typodown
 
-An open source markdown editor inside VSCode, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://www.marktext.cc) editor engine.
+An open source markdown editor inside VSCode, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://marktext.me) editor engine.
 
 Typodown renders markdown inline as you type, so there is no split preview to keep in sync. Put your caret on a heading, **bold term**, [link](/) or `code span` and the raw markdown shows up for that construct only.
 

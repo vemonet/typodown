@@ -3,7 +3,7 @@
 
 # Typodown
 
-**An open source markdown editor for VSCode, desktop, Android and the browser, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://www.marktext.cc) editor engine.**
+**An open source markdown editor for VSCode, desktop, Android and the browser, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://marktext.me) editor engine.**
 
 [![Website](https://img.shields.io/badge/Website-Open-0ea5e9?logo=firefoxbrowser&logoColor=white)](https://typodown.app) [![npm](https://img.shields.io/npm/v/@vemonet/typodown?logo=npm)](https://www.npmjs.com/package/@vemonet/typodown) [![Install Extension](https://img.shields.io/badge/VSCode-Install_Extension-007ACC?logo=vscodium)](https://marketplace.visualstudio.com/items?itemName=vemonet.typodown) [![Get the app](https://img.shields.io/badge/Get%20the%20app-Desktop%20%26%20Phone-10b981?logo=tauri)](https://github.com/vemonet/typodown/releases/latest)
 
@@ -19,9 +19,9 @@ Try it on the [**website**](https://typodown.app), the whole page is one editabl
 
 ## Why?
 
-[MarkText](https://www.marktext.cc) is a great open source markdown editor in the style of [Typora](https://typora.io), but it only exists as a desktop app, built on Electron. We wanted the same editor as a VSCode extension, an Android app, a web app (PWA), and a desktop app on the lighter [Tauri](https://tauri.app) framework.
+[MarkText](https://marktext.me) is a great open source markdown editor in the style of [Typora](https://typora.io), but it only exists as a desktop app, built on Electron. We wanted the same editor as a VSCode extension, an Android app, a web app (PWA), and a desktop app on the lighter [Tauri](https://tauri.app) framework.
 
-So Typodown reuses [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the MarkText editor engine, adds some improvements and applies a GitHub-like style.
+Typodown reuses [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the MarkText editor engine, adds some improvements and applies a GitHub-like style.
 
 | Form                 | Description                                                                             | Get it                                                                              |
 | -------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |

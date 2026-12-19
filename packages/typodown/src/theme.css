@@ -444,14 +444,16 @@
   border-radius: 2px;
 }
 /* `> [!NOTE]` and friends: Muya has no alert block, so the editor tags the
- * quote with `data-td-alert` and the marker line is tinted here. */
+ * quote with `data-td-alert` and the marker is tinted here: the first run of
+ * text of the quote. Not `p::first-line`, which Firefox does not apply to a
+ * line held by a block inside the paragraph, as Muya nests them. */
 .typodown blockquote[data-td-alert] {
   color: var(--td-fg);
 }
 .typodown blockquote[data-td-alert]::before {
   background: var(--td-alert);
 }
-.typodown blockquote[data-td-alert] > p:first-child::first-line {
+.typodown blockquote[data-td-alert] > p:first-child > .mu-content > .mu-plain-text:first-child {
   color: var(--td-alert);
   font-weight: 600;
 }

@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@vemonet/typodown.svg)](https://www.npmjs.com/package/@vemonet/typodown)
 [![license](https://img.shields.io/npm/l/@vemonet/typodown.svg)](https://github.com/vemonet/typodown/blob/main/LICENSE)
 
-An embeddable markdown editor for the web, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://www.marktext.cc) editor engine.
+An embeddable markdown editor for the web, built on [Muya](https://github.com/marktext/marktext/tree/develop/packages/muya), the [MarkText](https://marktext.me) editor engine.
 
 There is no separate preview pane: you edit the rendered document. Move the caret into a heading, bold run, code span or link and its raw markers (`#`, `**`, `` ` ``) show up for that construct only.
 
