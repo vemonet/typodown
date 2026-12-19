@@ -303,6 +303,7 @@ export class Typodown {
     // -- events ---------------------------------------------------------------
     this.muya.on("json-change", this.handleChange);
     this.muya.domNode.addEventListener("keydown", this.handleKeydown);
+    this.muya.domNode.addEventListener("keydown", this.handleBackspace, true);
     this.muya.domNode.addEventListener("mousedown", this.handleMousedown, true);
     this.muya.domNode.addEventListener("click", this.handleClick, true);
     this.wrapper.addEventListener("keydown", this.handleWrapperKeydown);
@@ -516,6 +517,41 @@ export class Typodown {
       event.preventDefault();
       this.format(format);
     }
+  };
+
+  /** Backspace with a modifier: back to the start of the line (Cmd on macOS)
+   * or of the word (Option on macOS, Ctrl elsewhere). Muya handles Backspace
+   * itself in many places and removes one character whatever the modifier, so
+   * the key is taken before Muya sees it: the browser finds the range, and it
+   * is removed from the text of the block. */
+  private readonly handleBackspace = (event: KeyboardEvent): void => {
+    if (event.key !== "Backspace" || event.shiftKey) return;
+    const { metaKey, altKey, ctrlKey } = event;
+    const word = (IS_MAC ? altKey && !ctrlKey : ctrlKey && !altKey) && !metaKey;
+    const line = IS_MAC && metaKey && !altKey && !ctrlKey;
+    const selection = document.getSelection();
+    if (!(word || line) || !selection?.isCollapsed) return;
+
+    const { anchorNode, anchorOffset } = selection;
+    selection.modify("extend", "backward", line ? "lineboundary" : "word");
+    const range = this.muya.editor.selection.getSelection();
+    const block = range?.isSelectionInSameBlock ? range.anchorBlock : null;
+    const start = Math.min(range?.anchor.offset ?? 0, range?.focus.offset ?? 0);
+    const end = Math.max(range?.anchor.offset ?? 0, range?.focus.offset ?? 0);
+    // Nothing before the caret in this block: Backspace is Muya's to handle
+    // (it joins the block with the previous one).
+    if (!block || start === end) {
+      if (anchorNode) selection.collapse(anchorNode, anchorOffset);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    block.text = block.text.slice(0, start) + block.text.slice(end);
+    block.setCursor(start, start, true);
+    // What Muya does after an edit: redraw the preview of a diagram or maths
+    // block, and let the pickers follow the text.
+    (block as { updatePreviewIfHave?: (text: string) => void }).updatePreviewIfHave?.(block.text);
+    this.muya.eventCenter.emit("content-change", { block });
   };
 
   /** Select all: inside a code-like block (code, front matter, math, diagram

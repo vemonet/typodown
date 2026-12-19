@@ -18,7 +18,7 @@ Check everything is ready:
 vp run ready
 ```
 
-Run the tests:
+Run the tests
 
 ```sh
 vp test

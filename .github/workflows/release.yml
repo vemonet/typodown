@@ -542,7 +542,7 @@ jobs:
   # Publish the release once every artifact has been attached.
   publish-release:
     name: ✅ Publish release
-    needs: [create-release, build-desktop, build-android, build-ios, build-vsx, publish-npm]
+    needs: [create-release, build-desktop, build-android, build-ios, publish-vsx, publish-npm]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
