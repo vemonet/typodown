@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, test } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
 import { createTypodown, type Typodown } from "../src/index.ts";
 
 beforeAll(() => {
@@ -105,6 +105,34 @@ describe("select all", () => {
     const all = selectAll(mount(doc), ".mu-container > p .mu-content", 1);
     expect(all).toContain("const x = 1;");
     expect(all).toContain("After");
+  });
+});
+
+describe("caret", () => {
+  test("a selection already in place is not rewritten", () => {
+    const ed = mount("Hello world\n\nAfter\n");
+    const content = ed.wrapper.querySelector<HTMLElement>(".mu-container > p .mu-content")!;
+    const block = (content as unknown as Record<string, { setCursor(a: number, b: number): void }>)
+      .__MUYA_BLOCK__!;
+    const text = content.querySelector(".mu-plain-text")!.firstChild!;
+    const selection = document.getSelection()!;
+    selection.collapse(text, 3);
+    const cleared = vi.spyOn(selection, "removeAllRanges");
+    const extended = vi.spyOn(selection, "extend");
+
+    // What Muya does after a tap: set the caret where the tap put it.
+    block.setCursor(3, 3);
+    expect(cleared).not.toHaveBeenCalled();
+    expect(extended).not.toHaveBeenCalled();
+
+    block.setCursor(5, 5);
+    expect(selection.anchorNode).toBe(text);
+    expect(selection.anchorOffset).toBe(5);
+    block.setCursor(5, 8);
+    expect(selection.toString()).toBe(" wo");
+    block.setCursor(5, 5);
+    expect(selection.isCollapsed).toBe(true);
+    expect(selection.anchorOffset).toBe(5);
   });
 });
 

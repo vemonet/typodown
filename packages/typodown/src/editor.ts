@@ -177,6 +177,12 @@ function normalizeTabSize(size: number | undefined): number {
   return Number.isFinite(size) ? Math.max(1, Math.min(8, Math.round(size!))) : 4;
 }
 
+/** The private methods Muya's text selection writes the DOM selection with. */
+interface SelectionWriter {
+  _select(node: Node, offset: number, endNode?: Node, endOffset?: number): void;
+  _setFocus(node: Node, offset: number): void;
+}
+
 /** A markdown editor built on Muya, with a GitHub-like style. */
 export class Typodown {
   readonly wrapper: HTMLElement;
@@ -247,6 +253,7 @@ export class Typodown {
     });
     renderInlineSvg(this.muya);
     this.installImageResolver(options.resolveImageSrc);
+    this.keepCaretHandle();
     this.muya.init({ focus: false }); // focusing is the host's call
     // Everything Muya just appended to <body> is one of its floating tools.
     this.floats = Array.from(document.body.children).filter(
@@ -552,6 +559,37 @@ export class Typodown {
     const request = images.request.bind(images);
     images.get = (src) => get(hostSrc(src));
     images.request = (src, detectContentType) => request(hostSrc(src), detectContentType);
+  }
+
+  // ---- touch ---------------------------------------------------------------------------
+
+  /** Keep the caret handle of a touch screen after a tap. Muya rewrites the DOM
+   * selection one frame after every click, even to where it already is, and
+   * clearing it dismisses the handle Android shows under the caret, with the
+   * magnifier that comes up while dragging it. A selection that is already in
+   * place is left alone. */
+  private keepCaretHandle(): void {
+    const text = (this.muya.editor.selection as unknown as { _text: SelectionWriter })._text;
+    const select = text._select.bind(text);
+    const setFocus = text._setFocus.bind(text);
+    // Muya clamps an offset to the node it is in before using it.
+    const clamp = (node: Node, offset: number): number =>
+      Math.min(offset, node instanceof Text ? node.length : node.childNodes.length);
+    // Muya sets the anchor first, as a collapsed selection, then extends it to the focus.
+    text._select = (node, offset, endNode, endOffset) => {
+      const selection = document.getSelection();
+      const inPlace =
+        !endNode &&
+        selection?.anchorNode === node &&
+        selection.anchorOffset === clamp(node, offset);
+      if (!inPlace) select(node, offset, endNode, endOffset);
+    };
+    text._setFocus = (node, offset) => {
+      const selection = document.getSelection();
+      if (selection?.focusNode !== node || selection.focusOffset !== clamp(node, offset)) {
+        setFocus(node, offset);
+      }
+    };
   }
 
   // ---- navigation ------------------------------------------------------------------------

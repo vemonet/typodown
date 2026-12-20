@@ -187,8 +187,9 @@ Things that are easy to trip over:
 - The wrapper reaches into Muya's internals in
   [`inline-svg.ts`](packages/typodown/src/inline-svg.ts),
   [`table-tools.ts`](packages/typodown/src/table-tools.ts),
-  [`alert-picker.ts`](packages/typodown/src/alert-picker.ts) and the image
-  resolver of `editor.ts`: re-check those when bumping Muya.
+  [`alert-picker.ts`](packages/typodown/src/alert-picker.ts), and the image
+  resolver and caret handle guard of `editor.ts`: re-check those when bumping
+  Muya.
 
 ### The rest of the library
 

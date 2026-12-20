@@ -79,11 +79,22 @@ export function pinTableTools(muya: Muya, scroller: HTMLElement): TableToolsHand
     return y >= rect.top && y <= rect.bottom;
   };
 
-  // The column toolbar goes above the first cell of the caret's column.
+  /** The box the table of `cell` shows in: its figure, which scrolls sideways
+   * when the table is wider than the editor. */
+  const tableBox = (cell: Element): DOMRect =>
+    (cell.closest("figure") ?? scroller).getBoundingClientRect();
+
+  // The column toolbar goes above the first cell of the caret's column, unless
+  // that column is scrolled out of the table's box.
   pins.set(columnTools, () => {
     const cell = caretCell();
     const head = cell?.closest("table")?.rows[0]?.cells[cell.cellIndex];
-    if (!head || !inView(head.getBoundingClientRect().top)) return false;
+    if (!head) return false;
+    const headRect = head.getBoundingClientRect();
+    const box = tableBox(head);
+    if (!inView(headRect.top) || headRect.right < box.left || headRect.left > box.right) {
+      return false;
+    }
     const block = blockOf(head);
     if (columnTools.status && columnTools._block === block) return true;
     columnTools._block = block;
@@ -92,13 +103,15 @@ export function pinTableTools(muya: Muya, scroller: HTMLElement): TableToolsHand
     return true;
   });
 
-  // The row handle goes right of the last cell of the caret's row.
+  // The row handle goes right of the last cell of the caret's row, once that
+  // cell's end shows: past the table's box it would widen the page.
   pins.set(rowBar, () => {
     if (rowBar._isDragTableBar) return false;
     const last = caretCell()?.parentElement?.lastElementChild;
     if (!last) return false;
     const rect = last.getBoundingClientRect();
     if (!inView((rect.top + rect.bottom) / 2)) return false;
+    if (rect.right > tableBox(last).right + 1) return false;
     const block = blockOf(last);
     if (rowBar.status && rowBar._barType === "right" && rowBar._block === block) return true;
     rowBar.options = ROW_BAR_OPTIONS;
@@ -120,13 +133,14 @@ export function pinTableTools(muya: Muya, scroller: HTMLElement): TableToolsHand
     }
   };
   document.addEventListener("selectionchange", sync);
-  scroller.addEventListener("scroll", sync, { passive: true });
+  // Captured, to also follow a table scrolling in its own box.
+  scroller.addEventListener("scroll", sync, { passive: true, capture: true });
 
   return {
     sync,
     destroy() {
       document.removeEventListener("selectionchange", sync);
-      scroller.removeEventListener("scroll", sync);
+      scroller.removeEventListener("scroll", sync, { capture: true });
       pins.delete(columnTools);
       pins.delete(rowBar);
     },

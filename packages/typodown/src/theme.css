@@ -648,6 +648,11 @@
 
 /* ---- tables --------------------------------------------------------------------- */
 
+/* A table wider than the editor scrolls in its own box, not the whole document. */
+.typodown .mu-container figure.mu-table {
+  overflow-x: auto;
+}
+
 /* Muya has no <th>: the header is the first row of plain cells. */
 .typodown .mu-table-inner tr:first-child td {
   font-weight: 600;
