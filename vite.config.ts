@@ -11,6 +11,11 @@ export default defineConfig({
     // rewrites exactly the syntax it is meant to exercise.
     ignorePatterns: ["packages/typodown/tests/test.md"],
   },
+  test: {
+    // .tmp holds the MarkText checkout Muya is built from (scripts/setup-muya.sh),
+    // which has tests of its own.
+    exclude: ["**/node_modules/**", "**/.git/**", ".tmp/**"],
+  },
   lint: {
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
@@ -60,6 +65,12 @@ export default defineConfig({
       },
       build: {
         command: "vp run -r build",
+      },
+      // Rebuild Muya into .tmp/muya, from the commit named in the script or the
+      // given ref (`vp run muya:build HEAD`). Run `vp i` after it.
+      "muya:build": {
+        command: "./scripts/setup-muya.sh",
+        cache: false,
       },
       "demo:build": {
         command: "vp run @vemonet/typodown#demo:build && vp run typodown-pwa#build",

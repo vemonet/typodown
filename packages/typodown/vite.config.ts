@@ -1,4 +1,19 @@
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
 import { defineConfig } from "vite-plus";
+
+// Muya's `lib` folder, wherever npm installed it (hoisted to the root or not).
+const muyaLib = dirname(createRequire(import.meta.url).resolve("@muyajs/core/lib/core.css"));
+
+// Muya imports its icons and fonts as files, for the bundler of an application
+// to turn into URLs. Keep those imports, pointed at the copies in dist/assets.
+const muyaAssets = {
+  name: "muya-assets",
+  resolveId(source: string) {
+    const asset = /\/(assets\/(?:icons|fonts)\/[^/]+)$/.exec(source);
+    return asset ? { id: `./${asset[1]}`, external: true } : null;
+  },
+};
 
 export default defineConfig({
   base: process.env.DEMO_BASE ?? "/",
@@ -11,15 +26,24 @@ export default defineConfig({
     emptyOutDir: true,
   },
   pack: [
-    // ESM bundle. Muya stays an external dependency; its stylesheet is inlined
-    // into dist/style.css, so the fonts and icons it points to are copied along.
+    // ESM bundle. Muya is a devDependency, so it is bundled in, with the chunks
+    // it loads on demand (code languages, diagrams). Its stylesheet is inlined
+    // into dist/style.css, and the fonts and icons both point to are copied along.
     {
       entry: ["src/index.ts", "src/theme.css"],
       dts: {
         tsgo: true,
       },
       exports: true,
-      copy: [{ from: "../../node_modules/@muyajs/core/lib/assets", to: "dist" }],
+      // For browsers: keeps Node's `require` out of the code bundled from Muya.
+      platform: "browser",
+      fixedExtension: true,
+      // Muya's types are bundled too, with those of its dependencies they use.
+      // The declarations of fast-diff are CommonJS, which cannot be bundled:
+      // nothing in the exported types uses them, so no import of it is left.
+      deps: { onlyBundle: false, dts: { neverBundle: ["fast-diff"] } },
+      plugins: [muyaAssets],
+      copy: [{ from: `${muyaLib}/assets`, to: "dist" }],
     },
   ],
   lint: {

@@ -18,6 +18,7 @@ import {
   ImageToolBar,
   Muya,
   PreviewToolBar,
+  SelectionType,
   TableColumnToolbar,
   TableDragBar,
   TableRowColumMenu,
@@ -27,7 +28,7 @@ import { createPrefs } from "./prefs.ts";
 import { createSearch, type SearchHandle } from "./search.ts";
 import { patchTableTools, pinTableTools, type TableToolsHandle } from "./table-tools.ts";
 import { AlertPicker } from "./alert-picker.ts";
-import { fixLinkRules, recolorInlineSvg, renderInlineSvg } from "./muya-fixes.ts";
+import { recolorInlineSvg, renderInlineSvg } from "./inline-svg.ts";
 import {
   createToolbar,
   type ToolbarAction,
@@ -172,11 +173,6 @@ const DIRECTIVE_ALERT: Record<string, string> = {
   danger: "caution",
 };
 
-/** Gap kept between a floating tool and the edges of the editor, in px. */
-const FLOAT_MARGIN = 4;
-/** How long a code block's copy button shows its check mark. */
-const COPIED_MS = 1200;
-
 function normalizeTabSize(size: number | undefined): number {
   return Number.isFinite(size) ? Math.max(1, Math.min(8, Math.round(size!))) : 4;
 }
@@ -190,22 +186,6 @@ export class Typodown {
   private readonly source: HTMLTextAreaElement;
   private readonly floats: HTMLElement[];
   private readonly tableTools: TableToolsHandle;
-  /** Muya centres a floating tool on what it belongs to and only flips it
-   * vertically, so the tool of something narrow near an edge (a badge at the
-   * start of a line) sticks out sideways. Whenever Muya moves one, bring it
-   * back between the edges of the editor. */
-  private readonly floatObserver = new MutationObserver((records) => {
-    const { left, right } = this.wrapper.getBoundingClientRect();
-    for (const { target } of records) {
-      const float = target as HTMLElement;
-      const x = parseFloat(float.style.left);
-      if (!(x > -9999)) continue; // not placed yet, or parked off screen while hidden
-      const min = left + window.scrollX + FLOAT_MARGIN;
-      const max = right + window.scrollX - FLOAT_MARGIN - float.offsetWidth;
-      const clamped = Math.max(min, Math.min(x, max));
-      if (clamped !== x) float.style.left = `${clamped}px`;
-    }
-  });
   private readonly toolbar: ToolbarHandle;
   private readonly outline?: OutlineHandle;
   private readonly search: SearchHandle;
@@ -218,7 +198,6 @@ export class Typodown {
   private pristine: string | null;
   /** True while content is replaced programmatically, to mute `onChange`. */
   private silent = false;
-  private destroyed = false;
   private rawMarkdown = false;
 
   constructor(parent: HTMLElement, options: TypodownOptions = {}) {
@@ -247,7 +226,6 @@ export class Typodown {
 
     // -- Muya ---------------------------------------------------------------
     registerPlugins();
-    const focused = document.activeElement;
     const bodyBefore = new Set(document.body.children);
     this.muya = new Muya(mount, {
       markdown: this.pristine,
@@ -255,28 +233,27 @@ export class Typodown {
       spellcheckEnabled: options.spellcheck ?? false,
       disableHtml: options.html === false,
       footnote: true,
+      githubAlerts: true,
       hideQuickInsertHint: true,
       hideLinkPopup: true,
       mermaidTheme: this.isDark() ? "dark" : "default",
+      // Given a writer, Muya confirms the copy on a code block's copy button.
+      // The writer is Muya's own copy, which needs no clipboard permission.
+      clipboardWriteText: (text) => {
+        const { clipboard } = this.muya.editor;
+        clipboard.copy("copyCodeContent" as Parameters<typeof clipboard.copy>[0], text);
+        return Promise.resolve(true);
+      },
     });
-    fixLinkRules(this.muya);
     renderInlineSvg(this.muya);
     this.installImageResolver(options.resolveImageSrc);
-    this.muya.init();
+    this.muya.init({ focus: false }); // focusing is the host's call
     // Everything Muya just appended to <body> is one of its floating tools.
     this.floats = Array.from(document.body.children).filter(
       (el): el is HTMLElement => el instanceof HTMLElement && !bodyBefore.has(el),
     );
-    for (const float of this.floats) {
-      float.classList.add("typodown-float");
-      this.floatObserver.observe(float, { attributes: true, attributeFilter: ["style"] });
-    }
+    for (const float of this.floats) float.classList.add("typodown-float");
     this.tableTools = pinTableTools(this.muya, this.scroller);
-    // Muya grabs focus on init; give it back, focusing is the host's call.
-    if (document.activeElement !== focused) {
-      this.muya.domNode.blur();
-      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
-    }
 
     // -- chrome: search, outline, toolbar -----------------------------------
     const prefs = options.persist
@@ -290,7 +267,7 @@ export class Typodown {
     this.toolbar = createToolbar(this.wrapper, {
       mode: options.toolbar ?? "shown",
       prefs,
-      focus: () => (this.rawMarkdown ? this.source.focus() : this.focusKeepingCaret()),
+      focus: () => this.focus(),
       blur: () => (document.activeElement as HTMLElement | null)?.blur(),
       history: { undo: () => this.muya.undo(), redo: () => this.muya.redo() },
       actions: this.formatActions(),
@@ -303,9 +280,7 @@ export class Typodown {
     // -- events ---------------------------------------------------------------
     this.muya.on("json-change", this.handleChange);
     this.muya.domNode.addEventListener("keydown", this.handleKeydown);
-    this.muya.domNode.addEventListener("keydown", this.handleBackspace, true);
     this.muya.domNode.addEventListener("mousedown", this.handleMousedown, true);
-    this.muya.domNode.addEventListener("click", this.handleClick, true);
     this.wrapper.addEventListener("keydown", this.handleWrapperKeydown);
     this.source.addEventListener("input", this.handleSourceInput);
     this.colorScheme.addEventListener("change", this.syncTheme);
@@ -331,19 +306,10 @@ export class Typodown {
       this.afterChange();
       return;
     }
-    const load = (): void => {
-      if (this.destroyed || this.pristine !== value) return; // superseded
-      this.muya.setContent(value);
-      this.silent = false;
-      this.afterChange();
-    };
     this.silent = true;
-    // Muya applies edits a frame late and keeps them queued when the document
-    // is replaced, where they no longer fit: applying them throws and stalls
-    // every later change event. Let a queued edit land (unreported) first.
-    const state = this.muya.editor.jsonState as unknown as { _isGoing: boolean };
-    if (state._isGoing) requestAnimationFrame(load);
-    else load();
+    this.muya.setContent(value);
+    this.silent = false;
+    this.afterChange();
   }
 
   /** A user edit landed in Muya. */
@@ -369,18 +335,12 @@ export class Typodown {
     this.wrapper.classList.toggle("td-empty", this.getValue().trim() === "");
   }
 
-  /** Tag the blocks the stylesheet draws as callouts, which Muya has no block
-   * for: GFM alerts (`> [!NOTE]`) and `:::tip` directive containers. */
+  /** Tag the blocks of `:::tip` directive containers, which Muya has no block
+   * for, so the stylesheet can draw them as callouts. A directive is an opening
+   * `:::kind` line, any content, and a closing `:::` line: all in one
+   * paragraph, or spread over sibling blocks. */
   private syncCallouts(): void {
     const root = this.muya.domNode;
-    for (const quote of root.querySelectorAll("blockquote")) {
-      const kind = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.exec(quote.textContent ?? "");
-      if (kind) quote.dataset.tdAlert = kind[1]!.toLowerCase();
-      else delete quote.dataset.tdAlert;
-    }
-
-    // A directive is an opening `:::kind` line, any content, and a closing
-    // `:::` line: all in one paragraph, or spread over sibling blocks.
     for (const el of root.querySelectorAll<HTMLElement>("[data-td-directive]")) {
       for (const key of [
         "tdDirective",
@@ -519,71 +479,20 @@ export class Typodown {
     }
   };
 
-  /** Backspace with a modifier: back to the start of the line (Cmd on macOS)
-   * or of the word (Option on macOS, Ctrl elsewhere). Muya handles Backspace
-   * itself in many places and removes one character whatever the modifier, so
-   * the key is taken before Muya sees it: the browser finds the range, and it
-   * is removed from the text of the block. */
-  private readonly handleBackspace = (event: KeyboardEvent): void => {
-    if (event.key !== "Backspace" || event.shiftKey) return;
-    const { metaKey, altKey, ctrlKey } = event;
-    const word = (IS_MAC ? altKey && !ctrlKey : ctrlKey && !altKey) && !metaKey;
-    const line = IS_MAC && metaKey && !altKey && !ctrlKey;
-    const selection = document.getSelection();
-    if (!(word || line) || !selection?.isCollapsed) return;
-
-    const { anchorNode, anchorOffset } = selection;
-    selection.modify("extend", "backward", line ? "lineboundary" : "word");
-    const range = this.muya.editor.selection.getSelection();
-    const block = range?.isSelectionInSameBlock ? range.anchorBlock : null;
-    const start = Math.min(range?.anchor.offset ?? 0, range?.focus.offset ?? 0);
-    const end = Math.max(range?.anchor.offset ?? 0, range?.focus.offset ?? 0);
-    // Nothing before the caret in this block: Backspace is Muya's to handle
-    // (it joins the block with the previous one).
-    if (!block || start === end) {
-      if (anchorNode) selection.collapse(anchorNode, anchorOffset);
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    block.text = block.text.slice(0, start) + block.text.slice(end);
-    block.setCursor(start, start, true);
-    // What Muya does after an edit: redraw the preview of a diagram or maths
-    // block, and let the pickers follow the text.
-    (block as { updatePreviewIfHave?: (text: string) => void }).updatePreviewIfHave?.(block.text);
-    this.muya.eventCenter.emit("content-change", { block });
-  };
-
-  /** Select all: inside a code-like block (code, front matter, math, diagram
-   * source) the first press takes that block, the next one the document.
-   * Muya's own `selectAll()` is not used: it works from the selection Muya
-   * last set itself, which is not where the caret is after a click or a key. */
+  /** Select all. In a code-like block (code, front matter, math, diagram
+   * source) Muya's own steps apply: the block first, then the document.
+   * Anywhere else the whole document is taken at once, where Muya would start
+   * with the paragraph or the table cell. */
   private selectAll(): void {
-    const { selection, scrollPage } = this.muya.editor;
-    const current = selection.getSelection();
-    const block = current?.isSelectionInSameBlock ? current.anchorBlock : null;
-    if (block?.domNode?.closest("pre")) {
-      const selected = Math.abs(current!.focus.offset - current!.anchor.offset);
-      if (selected < block.text.length) {
-        selection.setSelection({
-          anchor: { offset: 0 },
-          focus: { offset: block.text.length },
-          block,
-          path: block.path,
-        });
-        return;
-      }
-    }
-    const first = scrollPage?.firstContentInDescendant();
-    const last = scrollPage?.lastContentInDescendant();
-    if (!first || !last) return;
-    selection.setSelection({
-      anchor: { offset: 0 },
-      focus: { offset: last.text.length },
-      anchorBlock: first,
-      anchorPath: first.path,
-      focusBlock: last,
-      focusPath: last.path,
+    const node = document.getSelection()?.anchorNode;
+    const element = node instanceof Element ? node : node?.parentElement;
+    const first = this.muya.editor.scrollPage?.firstContentInDescendant();
+    const last = this.muya.editor.scrollPage?.lastContentInDescendant();
+    if (element?.closest("pre") || !first || !last) return this.muya.selectAll();
+    this.muya.setSelection({
+      kind: SelectionType.TEXT,
+      anchor: { path: first.path, offset: 0 },
+      focus: { path: last.path, offset: last.text.length },
     });
   }
 
@@ -613,22 +522,9 @@ export class Typodown {
     this.openLink(href);
   };
 
-  /** Confirm a click on a code block's copy button: the stylesheet swaps its
-   * icon for a check mark while it is tagged. Caught on the way down, since
-   * Muya's own handler on the button stops the event. */
-  private readonly handleClick = (event: MouseEvent): void => {
-    const button = event.target instanceof Element ? event.target.closest(".mu-code-copy") : null;
-    if (!button) return;
-    button.classList.add("td-copied");
-    setTimeout(() => button.classList.remove("td-copied"), COPIED_MS);
-  };
-
-  /** Toggle an inline format on the selection of the focused block. */
+  /** Toggle an inline format on the selection. */
   private format(type: string): void {
-    const block = this.muya.editor.selection.getSelection()?.anchorBlock as
-      | { format?: (type: string) => void }
-      | undefined;
-    block?.format?.(type);
+    this.muya.format(type);
   }
 
   private formatActions(): ToolbarAction[] {
@@ -644,18 +540,18 @@ export class Typodown {
 
   // ---- images ------------------------------------------------------------------------
 
-  /** Load images from the host-resolved URL. Muya itself only accepts absolute
-   * http(s) URLs with an image extension and turns everything else into a
-   * `file://` path, which a browser cannot load. `urlMap` is Muya's own
-   * source -> displayed URL table, so filling it is enough. */
+  /** Load images from the host-resolved URL. Muya turns a local path into a
+   * `file://` URL, which a browser cannot load: the path is taken back from it
+   * and handed to the host. Muya keeps one table of loaded images for all its
+   * renders, so the sources are translated on their way into it. */
   private installImageResolver(resolve: (src: string) => string = (src) => src): void {
-    const renderer = this.muya.editor.inlineRenderer.renderer;
-    const load = renderer.loadImageAsync;
-    renderer.loadImageAsync = function (info, attrs, ...rest) {
-      const src = attrs.src ? resolve(attrs.src) : info.src;
-      if (src !== info.src) renderer.urlMap.set(info.src, src);
-      return load.call(this, { src, isUnknownType: false }, attrs, ...rest);
-    };
+    const { images } = this.muya.editor.inlineEngine.renderer;
+    const hostSrc = (src: string): string =>
+      resolve(src.replace(/^file:\/\/(\/(?=[a-z]:\/))?/i, ""));
+    const get = images.get.bind(images);
+    const request = images.request.bind(images);
+    images.get = (src) => get(hostSrc(src));
+    images.request = (src, detectContentType) => request(hostSrc(src), detectContentType);
   }
 
   // ---- navigation ------------------------------------------------------------------------
@@ -703,29 +599,14 @@ export class Typodown {
     else this.muya.focus();
   }
 
-  /** Refocus the editor where the caret already was (Muya's own `focus()`
-   * jumps to the start of the document). */
-  private focusKeepingCaret(): void {
-    const selection = document.getSelection();
-    if (selection?.anchorNode && this.muya.domNode.contains(selection.anchorNode)) {
-      this.muya.domNode.focus({ preventScroll: true });
-    } else {
-      this.muya.focus();
-    }
-  }
-
   destroy(): void {
-    this.destroyed = true;
     this.silent = true; // an edit still queued in Muya must not reach onChange
     this.colorScheme.removeEventListener("change", this.syncTheme);
     this.toolbar.destroy();
     this.outline?.destroy();
     this.search.destroy();
     this.tableTools.destroy();
-    this.floatObserver.disconnect();
     this.muya.destroy();
-    // Muya leaves its floating tools in <body>.
-    for (const float of this.floats) float.remove();
     this.wrapper.remove();
   }
 }

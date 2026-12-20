@@ -1,5 +1,6 @@
 // Completion of the GFM alert kinds: typing `[!` at the start of a blockquote
 // opens a list of the kinds (NOTE, TIP, ...), narrowed down as more is typed.
+// Picking one turns the quote into an alert.
 //
 // It is a Muya UI plugin built on the base class of Muya's own pickers, which
 // brings the positioning, the arrow / Tab / Enter navigation and the closing on
@@ -31,6 +32,8 @@ declare abstract class ScrollFloat {
   muya: Muya;
   scrollElement: HTMLElement | null;
   activeItem: unknown;
+  /** Whether Muya leaves Enter, Tab and the arrows to this float while it is up. */
+  capturesContentKeydown: boolean;
   renderArray: unknown[];
   listen(): void;
   show(reference: Element): void;
@@ -40,13 +43,16 @@ declare abstract class ScrollFloat {
 const BaseScrollFloat = Object.getPrototypeOf(CodeBlockLanguageSelector) as typeof ScrollFloat;
 
 /** The kinds to offer for the text of `block`, none unless it is the opening
- * of an alert: the first paragraph of a blockquote, holding only `[!...`. */
+ * of an alert: the first paragraph of a top-level blockquote (the only place
+ * Muya makes alerts), holding only `[!...`. */
 function matchingKinds(block: Content): Kind[] {
   if (block.blockName !== "paragraph.content") return [];
   const typed = TYPING.exec(block.text);
   const paragraph = block.domNode?.closest("p");
   if (!typed || !paragraph || paragraph.previousElementSibling) return [];
-  if (paragraph.parentElement?.tagName !== "BLOCKQUOTE") return [];
+  const quote = paragraph.parentElement;
+  const topLevel = quote?.parentElement?.classList.contains("mu-container");
+  if (quote?.tagName !== "BLOCKQUOTE" || !topLevel) return [];
   const prefix = typed[1]!.toUpperCase();
   // Nothing to complete once a kind is written out in full.
   if (block.text.endsWith("]") && KINDS.some((kind) => kind.name === prefix)) return [];
@@ -63,6 +69,7 @@ export class AlertPicker extends BaseScrollFloat {
       offsetOptions: { mainAxis: 4, crossAxis: 0, alignmentAxis: 0 },
       ...options,
     });
+    this.capturesContentKeydown = true;
     this.listen();
   }
 
@@ -98,13 +105,13 @@ export class AlertPicker extends BaseScrollFloat {
     return this.scrollElement?.querySelector(`[data-label="${kind.name}"]`) ?? null;
   }
 
-  /** Write the marker and leave the caret on the line under it. */
+  /** Complete the marker, which Muya then takes out as it makes the alert. */
   override selectItem(kind: Kind): void {
-    const text = `[!${kind.name}]\n`;
+    const text = `[!${kind.name}]`;
     if (this.block) {
       this.block.text = text;
-      this.block.update();
       this.block.setCursor(text.length, text.length, true);
+      this.muya.updateParagraph(`github-alert ${kind.name}`);
     }
     super.selectItem(kind);
   }

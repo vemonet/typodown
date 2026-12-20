@@ -129,7 +129,7 @@ The stylesheet pulls in Muya's own (fonts and icons included, shipped under `dis
 Things to know:
 
 - Muya writes markdown in its own normalized style (list markers, table padding, emphasis markers). `getValue()` returns your markdown verbatim until the first edit, and Muya's serialization from then on.
-- `:::note` / `:::tip Title` / `:::danger[Title]` directive containers and GFM alerts are drawn as callouts by the wrapper (Muya has no block for them): their marker lines show while the caret is in them.
+- `:::note` / `:::tip Title` / `:::danger[Title]` directive containers are drawn as callouts by the wrapper (Muya has no block for them): their marker lines show while the caret is in them. GFM alerts (`> [!NOTE]`) are Muya blocks.
 - An inline `<svg>...</svg>` is drawn as an image, so its scripts do not run and `currentColor` takes the text colour. Its source shows while the caret is on it.
 - Not rendered: single-line `$$...$$` block maths.
-- `@muyajs/core` is pinned to an exact version, because [`src/muya-fixes.ts`](src/muya-fixes.ts) patches it at runtime: a link parsing regression of that release, and the rendering of inline SVG.
+- `@muyajs/core` is a build of the MarkText `develop` branch (see [`scripts/setup-muya.sh`](../../scripts/setup-muya.sh)), not a published release. It is bundled into the package, so there is no dependency to install: the code languages and diagrams it loads on demand are separate files in `dist`, and its icons and fonts are in `dist/assets`.

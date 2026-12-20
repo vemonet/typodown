@@ -15,9 +15,10 @@ interface TableFloat {
   options: unknown;
   show(reference: Element): void;
   hide(): void;
-  render(barType?: string): void;
-  block?: unknown; // column toolbar: the cell it acts on
-  _block?: unknown; // drag bar: the cell it acts on
+  capturesContentKeydown: boolean;
+  render?(): void; // column toolbar
+  _render?(barType: string): void; // drag bar
+  _block?: unknown; // the cell the tool acts on
   _barType?: string | null; // drag bar: "right" (row) or "bottom" (column)
   _isDragTableBar?: boolean;
 }
@@ -84,10 +85,10 @@ export function pinTableTools(muya: Muya, scroller: HTMLElement): TableToolsHand
     const head = cell?.closest("table")?.rows[0]?.cells[cell.cellIndex];
     if (!head || !inView(head.getBoundingClientRect().top)) return false;
     const block = blockOf(head);
-    if (columnTools.status && columnTools.block === block) return true;
-    columnTools.block = block;
+    if (columnTools.status && columnTools._block === block) return true;
+    columnTools._block = block;
     columnTools.show(head);
-    columnTools.render();
+    columnTools.render!();
     return true;
   });
 
@@ -104,16 +105,13 @@ export function pinTableTools(muya: Muya, scroller: HTMLElement): TableToolsHand
     rowBar._barType = "right";
     rowBar._block = block;
     rowBar.show(last);
-    rowBar.render("right");
+    rowBar._render!("right");
     return true;
   });
 
-  // Muya swallows Tab, Enter, Escape and the up / down arrows while one of its
-  // floats is up, and the column toolbar now stays up: do not count it as one.
-  const uncount = (tool: unknown): void => {
-    if (tool === columnTools) muya.ui.shownFloat.delete(tool as never);
-  };
-  muya.on("muya-float", uncount);
+  // Muya swallows Tab, Enter, Escape and the up / down arrows while the column
+  // toolbar is up, and it now stays up: let them through.
+  columnTools.capturesContentKeydown = false;
 
   const sync = (): void => {
     for (const tool of [columnTools, rowBar]) {
@@ -127,7 +125,6 @@ export function pinTableTools(muya: Muya, scroller: HTMLElement): TableToolsHand
   return {
     sync,
     destroy() {
-      muya.off("muya-float", uncount);
       document.removeEventListener("selectionchange", sync);
       scroller.removeEventListener("scroll", sync);
       pins.delete(columnTools);

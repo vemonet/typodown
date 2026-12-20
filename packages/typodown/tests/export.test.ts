@@ -18,13 +18,13 @@ describe("markdownToHtml", () => {
 
   test("turns GFM alerts into titled blocks", () => {
     const html = markdownToHtml("> [!WARNING]\n> Careful\n");
-    expect(html).toContain('class="td-alert td-alert-warning"');
-    expect(html).toContain('<p class="td-alert-title">Warning</p>');
+    expect(html).toContain('class="markdown-alert markdown-alert-warning"');
+    expect(html).toMatch(/<p class="markdown-alert-title">.*Warning<\/p>/);
     expect(html).not.toContain("[!WARNING]");
   });
 
   test("leaves a plain blockquote alone", () => {
-    expect(markdownToHtml("> Just a quote\n")).not.toContain("td-alert");
+    expect(markdownToHtml("> Just a quote\n")).not.toContain("markdown-alert");
   });
 
   test("renders footnotes", () => {

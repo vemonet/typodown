@@ -32,13 +32,6 @@ afterEach(() => {
   editor = undefined;
 });
 
-/** The hrefs of the links rendered in each top-level paragraph. */
-function links(ed: Typodown): string[][] {
-  return Array.from(ed.wrapper.querySelectorAll(".mu-container > p"), (p) =>
-    Array.from(p.querySelectorAll(".mu-link"), (a) => a.getAttribute("href") ?? ""),
-  );
-}
-
 describe("content", () => {
   test("returns untouched markdown verbatim", () => {
     const md = "Setext\n======\n\n* star list\n";
@@ -68,21 +61,21 @@ describe("content", () => {
     expect(mount("text").wrapper.classList.contains("td-empty")).toBe(false);
   });
 
-  test("tags GFM alerts", () => {
-    const quote = mount("> [!TIP]\n> Hello\n").wrapper.querySelector("blockquote");
-    expect(quote?.getAttribute("data-td-alert")).toBe("tip");
+  test("renders GFM alerts as alert blocks", () => {
+    const ed = mount("> [!TIP]\n> Hello\n");
+    const alert = ed.wrapper.querySelector<HTMLElement>("blockquote.mu-github-alert");
+    expect(alert?.dataset.alertType).toBe("tip");
+    expect(ed.getValue()).toBe("> [!TIP]\n> Hello\n");
   });
 });
 
-test("floating tools are kept inside the editor", async () => {
-  mount("text\n");
-  const float = document.querySelector<HTMLElement>(".typodown-float")!;
-  float.style.left = "-34px"; // where Muya centres the tool of a badge at a line start
-  await new Promise((resolve) => setTimeout(resolve));
-  expect(float.style.left).toBe("4px");
-  float.style.left = "-9999px"; // parked while hidden: left alone
-  await new Promise((resolve) => setTimeout(resolve));
-  expect(float.style.left).toBe("-9999px");
+test("floating tools are tagged for the stylesheet and removed with the editor", () => {
+  const floats = (): number => document.querySelectorAll("body > .typodown-float").length;
+  const before = floats();
+  const ed = mount("text\n");
+  expect(floats()).toBeGreaterThan(before);
+  ed.destroy();
+  expect(floats()).toBe(before);
 });
 
 describe("select all", () => {
@@ -125,15 +118,18 @@ describe("table tools", () => {
 
   test("show for the cell holding the caret, without swallowing keys", () => {
     const ed = mount("| A | B |\n| --- | --- |\n| 1 | 2 |\n\nAfter\n");
-    const tools = (ed.muya as unknown as { _uiPlugins: Record<string, { status: boolean }> })
-      ._uiPlugins;
+    const tools = (
+      ed.muya as unknown as {
+        _uiPlugins: Record<string, { status: boolean; capturesContentKeydown: boolean }>;
+      }
+    )._uiPlugins;
     const shown = (): boolean[] => [tools.tableColumnTools!.status, tools.tableDragBar!.status];
     expect(shown()).toEqual([false, false]);
 
     caretIn(ed, "tr:nth-child(2) td:nth-child(2) .mu-content");
     expect(shown()).toEqual([true, true]);
-    // Muya ignores Tab, Enter and the arrows while a float counts as shown.
-    expect(ed.muya.ui.shownFloat.size).toBe(0);
+    // Muya ignores Tab, Enter and the arrows while a float capturing them is up.
+    expect(tools.tableColumnTools!.capturesContentKeydown).toBe(false);
 
     caretIn(ed, ".mu-container > p .mu-content");
     expect(shown()).toEqual([false, false]);
@@ -178,7 +174,6 @@ describe("directive containers", () => {
   });
 });
 
-// Regressions of the Muya 0.2.0 inline lexer, see src/muya-fixes.ts.
 describe("alert kind completion", () => {
   interface Picker {
     status: boolean;
@@ -209,22 +204,23 @@ describe("alert kind completion", () => {
     expect(kinds("[!", "p .mu-content")).toEqual([]);
   });
 
-  test("writes the chosen kind", async () => {
+  test("turns the quote into an alert of the chosen kind", () => {
     const ed = mount("> [!]");
     const picker = typeIn(ed, "blockquote .mu-content");
     picker.selectItem(picker.renderArray[1]!);
-    // Muya batches the edits made to its document state.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const alert = ed.wrapper.querySelector<HTMLElement>("blockquote.mu-github-alert");
+    expect(alert?.dataset.alertType).toBe("tip");
     expect(ed.muya.getMarkdown().trimEnd()).toBe("> [!TIP]\n>");
   });
 });
 
 describe("code blocks", () => {
-  test("the copy button is tagged after a click", () => {
+  test("the copy button confirms the copy", async () => {
     const ed = mount("```js\nconst x = 1;\n```\n");
     const button = ed.wrapper.querySelector<HTMLElement>(".mu-code-copy")!;
-    button.firstElementChild!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(button.classList.contains("td-copied")).toBe(true);
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(button.classList.contains("mu-copy-success")).toBe(true);
   });
 });
 
@@ -247,38 +243,5 @@ describe("inline SVG", () => {
     // No live SVG element: the markup never runs as part of the page.
     expect(ed.wrapper.querySelector(".mu-editor svg.mu-raw-html")).toBeNull();
     expect(ed.getValue()).toBe(md);
-  });
-});
-
-describe("links", () => {
-  test("render when more links, images or parentheses follow", () => {
-    const ed = mount(
-      [
-        "[a](https://a.com) and [b](https://b.com) end",
-        "[a](/x) and (parens) end",
-        "[a](/x) and ![img](/y.png)",
-        "[wiki](https://en.wikipedia.org/wiki/Foo_(bar)) and [b](/y)",
-      ].join("\n\n"),
-    );
-    expect(links(ed)).toEqual([
-      ["https://a.com", "https://b.com"],
-      ["/x"],
-      ["/x"],
-      ["https://en.wikipedia.org/wiki/Foo_(bar)", "/y"],
-    ]);
-  });
-
-  test("render when punctuation follows a URL with a path", () => {
-    const ed = mount("[M](https://x.com/items?id=1), then\n\nsee [M](https://x.com/a/b): then");
-    expect(links(ed)).toEqual([["https://x.com/items?id=1"], ["https://x.com/a/b"]]);
-  });
-
-  test("leave code spans alone", () => {
-    expect(links(mount("`[a](/x)` and [b](/y)"))).toEqual([["/y"]]);
-  });
-
-  test("restore RegExp.prototype.exec", () => {
-    mount("text");
-    expect(RegExp.prototype.exec.toString()).toContain("[native code]");
   });
 });

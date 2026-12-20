@@ -44,29 +44,15 @@ export function markdownToHtmlDocument(markdown: string, options: ExportOptions 
 /** Render markdown as an HTML fragment (no `<html>` wrapper, no stylesheet). */
 export function markdownToHtml(markdown: string, options: ExportOptions = {}): string {
   // Front matter is metadata, not content: an exported document does not carry it.
-  const html = renderToStaticHTML(stripFrontMatter(markdown), { footnote: true, math: true });
+  const html = renderToStaticHTML(stripFrontMatter(markdown), {
+    footnote: true,
+    githubAlerts: true,
+  });
+  if (!options.resolveImageSrc) return html;
   const template = document.createElement("template");
   template.innerHTML = html;
-  markAlerts(template.content);
-  if (options.resolveImageSrc) rewriteImages(template.content, options.resolveImageSrc);
+  rewriteImages(template.content, options.resolveImageSrc);
   return template.innerHTML;
-}
-
-/** Turn GFM alerts (`> [!NOTE]`), which Muya renders as plain blockquotes,
- * into titled `.td-alert` blocks. */
-function markAlerts(root: DocumentFragment): void {
-  for (const quote of root.querySelectorAll("blockquote")) {
-    const first = quote.firstElementChild;
-    const match = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(first?.innerHTML ?? "");
-    if (!first || !match) continue;
-    const type = match[1].toLowerCase();
-    first.innerHTML = first.innerHTML.slice(match[0].length);
-    const title = document.createElement("p");
-    title.className = "td-alert-title";
-    title.textContent = type[0].toUpperCase() + type.slice(1);
-    quote.prepend(title);
-    quote.classList.add("td-alert", `td-alert-${type}`);
-  }
 }
 
 /** Apply the host's image resolver to `<img src>`.
@@ -165,18 +151,19 @@ th, td { padding: 0.4em 0.8em; border: 1px solid #d1d9e0; }
 th { background: #e8ecf1; font-weight: 600; text-align: left; }
 tbody tr:nth-child(2n) { background: #f6f8fa; }
 
-.td-alert { padding: 0.6em 1em; color: inherit; }
-.td-alert-title { font-weight: 600; margin-bottom: 0.3em; }
-.td-alert-note { border-left-color: #0969da; }
-.td-alert-note .td-alert-title { color: #0969da; }
-.td-alert-tip { border-left-color: #1a7f37; }
-.td-alert-tip .td-alert-title { color: #1a7f37; }
-.td-alert-important { border-left-color: #8250df; }
-.td-alert-important .td-alert-title { color: #8250df; }
-.td-alert-warning { border-left-color: #9a6700; }
-.td-alert-warning .td-alert-title { color: #9a6700; }
-.td-alert-caution { border-left-color: #cf222e; }
-.td-alert-caution .td-alert-title { color: #cf222e; }
+.markdown-alert { margin: 0 0 1em; padding: 0.6em 1em; border-left: 0.25em solid #d1d9e0; }
+.markdown-alert > :last-child { margin-bottom: 0; }
+.markdown-alert-title { display: flex; align-items: center; gap: 0.4em; margin: 0 0 0.3em; font-weight: 600; }
+.markdown-alert-note { border-left-color: #0969da; }
+.markdown-alert-note .markdown-alert-title { color: #0969da; }
+.markdown-alert-tip { border-left-color: #1a7f37; }
+.markdown-alert-tip .markdown-alert-title { color: #1a7f37; }
+.markdown-alert-important { border-left-color: #8250df; }
+.markdown-alert-important .markdown-alert-title { color: #8250df; }
+.markdown-alert-warning { border-left-color: #9a6700; }
+.markdown-alert-warning .markdown-alert-title { color: #9a6700; }
+.markdown-alert-caution { border-left-color: #cf222e; }
+.markdown-alert-caution .markdown-alert-title { color: #cf222e; }
 
 .footnote-ref { font-size: 0.75em; }
 .footnotes { margin-top: 3em; border-top: 1px solid #d1d9e0; font-size: 0.875em; color: #59636e; }
@@ -195,7 +182,7 @@ tbody tr:nth-child(2n) { background: #f6f8fa; }
   /* The page margin is the printer's job; the on-screen inset would double it. */
   .td-export { max-width: none; padding: 0; }
   a { color: inherit; text-decoration: underline; }
-  pre, blockquote, table, .td-alert, img { break-inside: avoid; }
+  pre, blockquote, table, .markdown-alert, img { break-inside: avoid; }
   h1, h2, h3, h4, h5, h6 { break-after: avoid; }
 }
 `;

@@ -3,8 +3,15 @@
 [![CI](https://github.com/vemonet/typodown/actions/workflows/ci.yml/badge.svg)](https://github.com/vemonet/typodown/actions/workflows/ci.yml) [![Release](https://github.com/vemonet/typodown/actions/workflows/release.yml/badge.svg)](https://github.com/vemonet/typodown/actions/workflows/release.yml)
 
 > [!IMPORTANT]
->
-> Requires [Vite+](https://viteplus.dev/guide/) installed.
+> Requires [Vite+](https://viteplus.dev/guide/) and git installed.
+
+Build Muya, then install the dependencies. The editor engine is built from the
+MarkText sources, which the script clones into `.tmp/marktext`:
+
+```sh
+./scripts/setup-muya.sh
+vp i
+```
 
 Lint:
 
@@ -30,6 +37,12 @@ Build the monorepo:
 vp run build
 ```
 
+Build just the lib:
+
+```sh
+vp run @vemonet/typodown#build
+```
+
 ## ⚡️ Demo website
 
 Run dev server:
@@ -45,12 +58,6 @@ vp run demo:build
 ```
 
 ## 🧩 VSCode extension
-
-Build lib first:
-
-```sh
-vp run @vemonet/typodown#build
-```
 
 Start the VSCode extension dev host using <kbd>F5</kbd> in VSCode.
 
@@ -162,16 +169,33 @@ Things that are easy to trip over:
   onto them.
 - Muya's stylesheet is global (`:root`, `html`, `body`). Overrides in
   `theme.css` are scoped to `.typodown` and `.typodown-float`.
-- `@muyajs/core` is pinned to an exact version:
-  [`muya-fixes.ts`](packages/typodown/src/muya-fixes.ts) patches its inline
-  lexer at runtime. Re-check that file when bumping Muya.
+- `@muyajs/core` is a build of the MarkText `develop` branch: npm cannot
+  install a package from a subfolder of a git repository, and Muya is not
+  published between its releases.
+  [`scripts/setup-muya.sh`](scripts/setup-muya.sh) clones MarkText into
+  `.tmp/marktext` at the commit it names and builds Muya into `.tmp/muya`, the
+  folder the library depends on. Neither is committed, so the script runs
+  before `vp i`, in CI too. To move to a newer Muya, change the commit in the
+  script, then run `vp run muya:build` and `vp i`. To build a local change,
+  commit or edit it in `.tmp/marktext` and run `vp run muya:build HEAD`.
+- Muya is a devDependency: `vp pack` bundles it into `dist`, so the published
+  package has no dependency. The chunks Muya loads on demand come along as
+  files next to `index.mjs`, and its imports of icons and fonts are kept,
+  pointed at `dist/assets`, for the bundler of the application. Muya's types
+  are bundled into `index.d.mts` too, which should import nothing: check it
+  when bumping Muya.
+- The wrapper reaches into Muya's internals in
+  [`inline-svg.ts`](packages/typodown/src/inline-svg.ts),
+  [`table-tools.ts`](packages/typodown/src/table-tools.ts),
+  [`alert-picker.ts`](packages/typodown/src/alert-picker.ts) and the image
+  resolver of `editor.ts`: re-check those when bumping Muya.
 
 ### The rest of the library
 
 | File                                                       | Role                                                                                                                           |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | [`editor.ts`](packages/typodown/src/editor.ts)             | The `Typodown` class: mounts Muya, wires the shortcuts, themes, raw mode and the chrome. This is the public API surface.       |
-| [`muya-fixes.ts`](packages/typodown/src/muya-fixes.ts)     | Runtime patches of the pinned Muya release: link parsing fix, inline SVG rendering.                                            |
+| [`inline-svg.ts`](packages/typodown/src/inline-svg.ts)     | Draws inline `<svg>` as an image, by rewriting Muya's inline tokens.                                                           |
 | [`alert-picker.ts`](packages/typodown/src/alert-picker.ts) | Completion list of the GFM alert kinds, a Muya UI plugin.                                                                      |
 | [`table-tools.ts`](packages/typodown/src/table-tools.ts)   | Keeps Muya's table column toolbar and row handle on the cell holding the caret.                                                |
 | [`export.ts`](packages/typodown/src/export.ts)             | Markdown to standalone HTML (used by the app's export-to-HTML/PDF), through Muya's static renderer (sanitized with DOMPurify). |
@@ -210,7 +234,6 @@ Beyond that:
 ## 🏷️ Release
 
 > [!IMPORTANT]
->
 > You must add these repo secrets or the Android build job fails:
 >
 > - `ANDROID_KEYSTORE_BASE64`: your upload keystore `typodown.jks`, base64-encoded (`base64 -i ~/.keystores/typodown.jks | pbcopy`)
@@ -233,7 +256,7 @@ vp run release
 ```
 
 > [!NOTE]
-> `vp run release` only checks, bumps, tags and pushes. Nothing is published from your machine: pushing the tag triggers the GitHub Actions workflow ([`release.yml`](.github/workflows/release.yml)), which publishes the npm package, publishes the VSCode extension to the VSCode Marketplace and Open VSX, builds the platform artefacts (desktop app, Android `.apk` + `.aab`, unsigned iOS `.ipa`), attaches the desktop bundles, `.apk`, `.ipa` and `.vsix` to the GitHub release, and uploads the `.aab` to the Play Store's internal track.
+> `vp run release` only checks, bumps, tags and pushes. Nothing is published from your machine: pushing the tag triggers the GitHub Actions workflow ([`release.yml`](.github/workflows/release.yml)), which publishes the npm package, publishes the VSCode extension to the VSCode Marketplace and Open VSX, builds the platform artefacts (desktop app, Android `.apk` + `.aab`, unsigned iOS `.ipa`), attaches the desktop bundles, `.apk`, `.ipa` and `.vsix` to the GitHub release.
 
 You can trigger the release workflow manually (`workflow_dispatch`) for a **dry run**: it builds every artefact and uploads them to the workflow run (no GitHub release, no npm publish, no marketplace publish, no Play Store upload).
 
@@ -315,10 +338,6 @@ The Play Store distributes the `.aab` (Android App Bundle). The release workflow
    - In the Play Console under _Users and permissions > Invite new users_, add the service account email and grant it access to this app with the _Release to testing tracks_ (and _Manage production releases_ if you later automate promotion) permissions.
    - Add the JSON key file's contents as the `PLAY_SERVICE_ACCOUNT_JSON` repo secret.
 
-#### Versioning
+**Versioning**: Play requires a unique, increasing `versionCode` for every upload. Tauri derives it from the `version` in [`tauri.conf.json`](apps/typodown-app/src-tauri/tauri.conf.json) as `major * 1000000 + minor * 1000 + patch` (so `0.1.0` -> `1000`, `0.1.1` -> `1001`). The workflow syncs that `version` to the release tag automatically, so just make sure each release tag is a higher semver than the last.
 
-Play requires a unique, increasing `versionCode` for every upload. Tauri derives it from the `version` in [`tauri.conf.json`](apps/typodown-app/src-tauri/tauri.conf.json) as `major * 1000000 + minor * 1000 + patch` (so `0.1.0` -> `1000`, `0.1.1` -> `1001`). The workflow syncs that `version` to the release tag automatically, so just make sure each release tag is a higher semver than the last.
-
-#### Releasing
-
-Tag a release as usual (`vp run release`). Once the workflow finishes the new build appears on the internal track in the Play Console: open the release there and promote it to production (or to a closed/open testing track) when you are ready to ship. To change the default track the workflow targets, edit the `track:` field in the _Publish to Google Play_ step of [`release.yml`](.github/workflows/release.yml).
+**Releasing**: Tag a release as usual (`vp run release`). Once the workflow finishes the new build appears on the internal track in the Play Console: open the release there and promote it to production (or to a closed/open testing track) when you are ready to ship. To change the default track the workflow targets, edit the `track:` field in the _Publish to Google Play_ step of [`release.yml`](.github/workflows/release.yml).
