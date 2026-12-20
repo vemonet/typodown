@@ -34,14 +34,14 @@
     "vsx:publish": "vsce package --no-dependencies --out typodown.vsix && vsce publish --packagePath typodown.vsix && ovsx publish typodown.vsix"
   },
   "devDependencies": {
-    "@types/node": "^25.6.2",
+    "@types/node": "^26.6.12",
     "@types/vscode": "^1.84.0",
     "@vemonet/typodown": "*",
-    "@vscode/vsce": "^3.9.2",
-    "esbuild": "^0.24.0",
-    "ovsx": "^1.0.2",
-    "typescript": "^6.0.3",
-    "vite-plus": "^0.2.0"
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.5.0",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.11.1"
   },
   "contributes": {
     "customEditors": [

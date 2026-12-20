@@ -11,6 +11,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      // The main bundle (the editor with Muya) is over Workbox's default of
+      // 2 MiB: left out of the precache, the app would not start offline.
+      workbox: { maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 },
       manifest: {
         name: "Typodown",
         short_name: "Typodown",

@@ -31,17 +31,17 @@ export default defineConfig({
     // into dist/style.css, and the fonts and icons both point to are copied along.
     {
       entry: ["src/index.ts", "src/theme.css"],
-      dts: {
-        tsgo: true,
-      },
+      dts: { generator: "tsgo" },
       exports: true,
       // For browsers: keeps Node's `require` out of the code bundled from Muya.
       platform: "browser",
       fixedExtension: true,
       // Muya's types are bundled too, with those of its dependencies they use.
-      // The declarations of fast-diff are CommonJS, which cannot be bundled:
-      // nothing in the exported types uses them, so no import of it is left.
+      // The declarations of fast-diff are CommonJS, which cannot be bundled.
+      // Nothing in the exported types uses them: declared free of side effects,
+      // its import is dropped, where a bare `import "fast-diff"` would be left.
       deps: { onlyBundle: false, dts: { neverBundle: ["fast-diff"] } },
+      inputOptions: { treeshake: { moduleSideEffects: (id) => id !== "fast-diff" } },
       plugins: [muyaAssets],
       copy: [{ from: `${muyaLib}/assets`, to: "dist" }],
     },

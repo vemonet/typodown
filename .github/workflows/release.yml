@@ -23,12 +23,12 @@ jobs:
       release_id: ${{ steps.create.outputs.id }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.0
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Generate a changelog
-        uses: orhun/git-cliff-action@v4.8.0
+        uses: orhun/git-cliff-action@v4.9.1
         id: git-cliff
         with:
           # The repo's own config, so the release notes match CHANGELOG.md
@@ -42,7 +42,7 @@ jobs:
 
       - name: Create draft release
         id: create
-        uses: softprops/action-gh-release@v3.0.1
+        uses: softprops/action-gh-release@v3.1.0
         with:
           draft: true
           tag_name: ${{ github.ref_name }}
@@ -83,7 +83,7 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.0
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1
@@ -132,13 +132,13 @@ jobs:
       # On a tag push releaseId is set, so bundles are uploaded to the draft
       # release. Workflow artifacts are also kept for manual dry runs.
       - name: Build desktop bundles
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: ${{ env.APP_PATH }}
           releaseId: ${{ needs.create-release.outputs.release_id }}
-          assetNamePattern: ${{ matrix.asset_name }}
+          releaseAssetNamePattern: ${{ matrix.asset_name }}
           args: ${{ matrix.args }}
 
       # Fail loudly if the ad-hoc signature did not stick: a bundle that ships
@@ -159,7 +159,7 @@ jobs:
 
       - name: Upload bundles to workflow run (dry run)
         if: needs.create-release.outputs.release_id == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.rust_targets }}
           path: |
@@ -185,7 +185,7 @@ jobs:
       AAB_PATH: apps/typodown-app/src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.0
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1
@@ -193,13 +193,13 @@ jobs:
           node-version: "lts"
 
       - name: Setup Java
-        uses: actions/setup-java@v5.5.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v4.0.1
+        uses: android-actions/setup-android@v4.0.4
 
       - name: Install Android NDK
         run: |
@@ -264,7 +264,7 @@ jobs:
 
       - name: Upload APK to release
         if: needs.create-release.outputs.release_id != ''
-        uses: softprops/action-gh-release@v3.0.1
+        uses: softprops/action-gh-release@v3.1.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -273,7 +273,7 @@ jobs:
 
       - name: Upload APK + AAB to workflow run (dry run)
         if: needs.create-release.outputs.release_id == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android
           path: |
@@ -322,7 +322,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.0
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1
@@ -395,7 +395,7 @@ jobs:
 
       - name: Upload .ipa to release
         if: needs.create-release.outputs.release_id != ''
-        uses: softprops/action-gh-release@v3.0.1
+        uses: softprops/action-gh-release@v3.1.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -404,7 +404,7 @@ jobs:
 
       - name: Upload .ipa to workflow run (dry run)
         if: needs.create-release.outputs.release_id == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios
           path: dist-artifacts/*.ipa
@@ -429,7 +429,7 @@ jobs:
       VSIX_PATH: apps/typodown-vsx/typodown.vsix
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.0
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1
@@ -485,7 +485,7 @@ jobs:
 
       - name: Upload the .vsix to the release
         if: needs.create-release.outputs.release_id != ''
-        uses: softprops/action-gh-release@v3.0.1
+        uses: softprops/action-gh-release@v3.1.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -494,7 +494,7 @@ jobs:
 
       - name: Upload the .vsix to the workflow run (dry run)
         if: needs.create-release.outputs.release_id == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vsix
           path: ${{ env.VSIX_PATH }}
@@ -522,7 +522,7 @@ jobs:
       id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.0
+        uses: actions/checkout@v7.0.1
 
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1
@@ -572,7 +572,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Publish
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             await github.rest.repos.updateRelease({

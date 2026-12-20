@@ -9,7 +9,8 @@ import {
   type Component,
 } from "solid-js";
 import Graph from "graphology";
-import Sigma from "sigma";
+import Sigma, { DEFAULT_STYLES } from "sigma";
+import { extremityArrow } from "sigma/rendering";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import { RefreshCw } from "lucide-solid";
 import { Button } from "@/components/ui/button";
@@ -74,8 +75,14 @@ const GraphView: Component<{ theme: "light" | "dark" }> = (props) => {
 
   const palette = () =>
     props.theme === "dark"
-      ? { file: "#6ea8fe", missing: "#6b7280", edge: "#3d444d", label: "#e6edf3" }
-      : { file: "#0969da", missing: "#9aa4b2", edge: "#d1d9e0", label: "#1f2328" };
+      ? { file: "#6ea8fe", missing: "#6b7280", edge: "#3d444d", label: "#e6edf3", hover: "#262c36" }
+      : {
+          file: "#0969da",
+          missing: "#9aa4b2",
+          edge: "#d1d9e0",
+          label: "#1f2328",
+          hover: "#ffffff",
+        };
 
   async function build(): Promise<void> {
     const root = vault.vaultRoot();
@@ -129,7 +136,7 @@ const GraphView: Component<{ theme: "light" | "dark" }> = (props) => {
     });
     for (const e of gd.edges) {
       if (g.hasNode(e.source) && g.hasNode(e.target) && !g.hasEdge(e.source, e.target)) {
-        g.addEdge(e.source, e.target, { size: 2.5, color: pal.edge, type: "arrow" });
+        g.addEdge(e.source, e.target, { size: 2.5, color: pal.edge });
       }
     }
     // Spread the circular seed into clusters. FA2 needs >1 node with positions.
@@ -145,11 +152,21 @@ const GraphView: Component<{ theme: "light" | "dark" }> = (props) => {
     }
     setCount({ nodes: g.order, edges: g.size });
     sigma = new Sigma(g, container, {
-      labelColor: { color: pal.label },
-      defaultEdgeColor: pal.edge,
-      defaultEdgeType: "arrow", // draw a direction arrowhead at the target end
-      labelRenderedSizeThreshold: 0,
-      labelFont: "Inter Variable, system-ui, sans-serif",
+      // Draw a direction arrowhead at the target end of every edge.
+      primitives: { edges: { extremities: [extremityArrow()], defaultHead: "arrow" } },
+      styles: {
+        nodes: {
+          ...DEFAULT_STYLES.nodes,
+          labelColor: pal.label,
+          labelFont: "Inter Variable, system-ui, sans-serif",
+          // The box drawn behind the label of the hovered node, white by default.
+          backdropColor: pal.hover,
+        },
+        edges: DEFAULT_STYLES.edges,
+      },
+      // Sizes in pixels, as before sigma 4, whose default takes them in the
+      // units of the node positions.
+      settings: { itemSizesReference: "screen", labelRenderedSizeThreshold: 0 },
     });
     sigma.on("clickNode", ({ node }) => {
       const attrs = g.getNodeAttributes(node) as { path: string | null; missing: boolean };

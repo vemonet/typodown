@@ -48,12 +48,9 @@ export default defineConfig({
       {
         files: ["apps/typodown-app/**"],
         env: { browser: true },
-        rules: {
-          // Solid binds `let el` refs via `ref={el}`; the compiler assigns
-          // them, so Oxlint's "declared but never assigned" is a false positive
-          "no-unassigned-vars": "off",
-          ...solid.rules,
-        },
+        // The preset turns off Oxlint's "declared but never assigned" for the
+        // `let el` refs Solid binds via `ref={el}`, which the compiler assigns.
+        rules: solid.rules,
       },
     ],
   },
