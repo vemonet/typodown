@@ -467,6 +467,10 @@ export class Typodown {
     const key = event.key.toLowerCase();
     if (key === "z" || key === "y") {
       event.preventDefault();
+      // Kept from the host: a VS Code webview forwards the shortcut to the
+      // workbench, which undoes in its own history of the file too, then sends
+      // that text back, which rebuilds the document and empties Muya's history.
+      event.stopPropagation();
       if (key === "y" || event.shiftKey) this.muya.redo();
       else this.muya.undo();
       return;
@@ -505,7 +509,13 @@ export class Typodown {
 
   /** Shortcuts that work from anywhere in the editor, source mode included. */
   private readonly handleWrapperKeydown = (event: KeyboardEvent): void => {
-    if (!(IS_MAC ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if (!(IS_MAC ? event.metaKey : event.ctrlKey) || event.altKey) return;
+    // Undo in a text field (the markdown source, the search) is the browser's:
+    // kept from the host for the same reason as in `handleKeydown`.
+    const field =
+      event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
+    if (field && /^[zy]$/i.test(event.key)) event.stopPropagation();
+    if (event.shiftKey) return;
     if (event.key === "f") {
       event.preventDefault();
       if (this.rawMarkdown) this.setRawMarkdown(false);

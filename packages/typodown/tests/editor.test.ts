@@ -108,6 +108,29 @@ describe("select all", () => {
   });
 });
 
+// A VS Code webview forwards the keys that reach its window to the workbench,
+// which would undo in its own history of the file on top of Muya's.
+test("undo and redo keys stay in the editor", () => {
+  const ed = mount("Text\n");
+  const seen: string[] = [];
+  const listener = (event: KeyboardEvent): void => void seen.push(event.key);
+  window.addEventListener("keydown", listener);
+  for (const init of [{ key: "z" }, { key: "z", shiftKey: true }, { key: "y" }, { key: "b" }]) {
+    ed.muya.domNode.dispatchEvent(
+      new KeyboardEvent("keydown", { ...init, ctrlKey: true, metaKey: true, bubbles: true }),
+    );
+  }
+  // In the markdown source too, where undo is the one of the text field.
+  ed.setRawMarkdown(true);
+  ed.wrapper
+    .querySelector("textarea")!
+    .dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, metaKey: true, bubbles: true }),
+    );
+  window.removeEventListener("keydown", listener);
+  expect(seen).toEqual(["b"]);
+});
+
 describe("caret", () => {
   test("a selection already in place is not rewritten", () => {
     const ed = mount("Hello world\n\nAfter\n");
