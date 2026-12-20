@@ -433,6 +433,16 @@
   background: var(--td-selection);
 }
 
+/* ---- thematic break ---------------------------------------------------------- */
+
+/* A thin solid line, where Muya draws a dashed one, in a colour
+   set on the root that does not follow the theme. */
+.typodown .mu-container p.mu-thematic-break::before {
+  height: 1px;
+  background: var(--td-border);
+  border-top: 0;
+}
+
 /* ---- blockquotes and GFM alerts ---------------------------------------------- */
 
 .typodown .mu-container blockquote {
